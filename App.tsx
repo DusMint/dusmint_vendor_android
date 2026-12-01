@@ -392,7 +392,7 @@ export default function App() {
         <StatusBar style="dark" />
         <Animated.View style={{ opacity: splashFade }}>
           <Image
-            source={require('./assets/adaptive-icon.png')}
+            source={require('./assets/vendor_logo_new.png')}
             style={{ width: logoWidth, height: logoWidth }}
             resizeMode="contain"
           />
@@ -483,7 +483,7 @@ export default function App() {
           >
             <Animated.View style={{ opacity: splashFade }}>
               <Image
-                source={require('./assets/adaptive-icon.png')}
+                source={require('./assets/vendor_logo_new.png')}
                 style={{ width: logoWidth, height: logoWidth }}
                 resizeMode="contain"
               />
