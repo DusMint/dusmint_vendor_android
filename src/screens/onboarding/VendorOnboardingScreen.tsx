@@ -49,7 +49,9 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
   const [shopName, setShopName] = useState('');
-  const category = 'groceries'; // Default category sent to backend
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const category = selectedCategories.length > 0 ? selectedCategories.join(',') : 'vegetables_fruits';
   const [address, setAddress] = useState('');
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
@@ -377,6 +379,92 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
           onChangeText={setShopName}
           autoCapitalize="words"
         />
+      </View>
+
+      {/* Shop Category (Multi-select Dropdown) */}
+      <View style={styles.fieldBox}>
+        <Text style={styles.fieldLabel}>SHOP CATEGORY *</Text>
+        <TouchableOpacity
+          style={styles.categoryDropdownBtn}
+          onPress={() => setShowCategoryDropdown((prev) => !prev)}
+          activeOpacity={0.8}
+        >
+          <Text
+            style={[
+              styles.categoryDropdownText,
+              selectedCategories.length === 0 && { color: '#94A3B8' },
+            ]}
+            numberOfLines={1}
+          >
+            {selectedCategories.length > 0
+              ? selectedCategories
+                  .map((id) => {
+                    const map: Record<string, string> = {
+                      vegetables_fruits: 'Vegetable & Fruit Store',
+                      meat: 'Meat Shop',
+                      dairy: 'Dairy Store',
+                      general_store: 'General Store',
+                      restaurant: 'Restaurant',
+                      medicine: 'Medical Store',
+                    };
+                    return map[id] || id;
+                  })
+                  .join(', ')
+              : 'Select a category from menu'}
+          </Text>
+          <Ionicons
+            name={showCategoryDropdown ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color="#475569"
+          />
+        </TouchableOpacity>
+
+        {showCategoryDropdown && (
+          <View style={styles.categoryDropdownList}>
+            {[
+              { id: 'vegetables_fruits', label: 'Vegetable & Fruit Store' },
+              { id: 'meat', label: 'Meat Shop' },
+              { id: 'dairy', label: 'Dairy Store' },
+              { id: 'general_store', label: 'General Store' },
+              { id: 'restaurant', label: 'Restaurant' },
+              { id: 'medicine', label: 'Medical Store' },
+            ].map((item, idx) => {
+              const isSelected = selectedCategories.includes(item.id);
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.categoryDropdownItem,
+                    idx < 5 && styles.categoryDropdownItemBorder,
+                    isSelected && styles.categoryDropdownItemSelected,
+                  ]}
+                  onPress={() => {
+                    setSelectedCategories((prev) =>
+                      prev.includes(item.id)
+                        ? prev.filter((c) => c !== item.id)
+                        : [...prev, item.id]
+                    );
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <Text
+                    style={[
+                      styles.categoryDropdownItemText,
+                      isSelected && styles.categoryDropdownItemTextSelected,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                  <Ionicons
+                    name={isSelected ? 'checkbox' : 'square-outline'}
+                    size={20}
+                    color={isSelected ? '#047A36' : '#94A3B8'}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
       </View>
 
       {/* Address with prominent Fetch Button and locked/auto-filled display */}
@@ -1118,5 +1206,59 @@ const styles = StyleSheet.create({
   },
   btnDisabled: {
     backgroundColor: '#E2E8F0',
+  },
+  categoryDropdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
+  },
+  categoryDropdownText: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 14.5,
+    color: '#0F172A',
+    marginRight: 8,
+  },
+  categoryDropdownList: {
+    marginTop: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#BBF7D0',
+    borderRadius: 14,
+    overflow: 'hidden',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+  },
+  categoryDropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  categoryDropdownItemBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  categoryDropdownItemSelected: {
+    backgroundColor: '#F0FDF4',
+  },
+  categoryDropdownItemText: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 14,
+    color: '#334155',
+  },
+  categoryDropdownItemTextSelected: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    color: '#047A36',
   },
 });

@@ -289,6 +289,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [name, setName] = useState('');
   const [priceText, setPriceText] = useState('');
   const [stockText, setStockText] = useState('10');
+  const [subStockText, setSubStockText] = useState('0');
   const [unit, setUnit] = useState('1 kg');
   const [category, setCategory] = useState<ProductCategory>('Vegetables');
   const [selectedPreSeeded, setSelectedPreSeeded] = useState<PreSeededProduct | null>(null);
@@ -302,6 +303,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       setName('');
       setPriceText('');
       setStockText('10');
+      setSubStockText('0');
       setUnit('1 kg');
       setCategory('Vegetables');
       setSelectedPreSeeded(null);
@@ -398,11 +400,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     if (!priceText.trim()) {
       setPriceText(String(product.defaultPrice));
     }
-    // If the user typed a prefix like "Kashmiri apples", keep their custom name;
-    // if they just typed a partial match like "app", complete it to "Apple"
+    // Complete the active (last) word: "eg" -> "Eggs", "Farm eg" -> "Farm Eggs"
     const words = name.trim().split(/\s+/);
     if (words.length <= 1) {
       setName(product.name);
+    } else {
+      words[words.length - 1] = product.name;
+      setName(words.join(' '));
     }
     if (!uploadedPhotoUri) {
       setImageSourceMode('preseeded');
@@ -470,7 +474,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
     const resolvedCategory = selectedPreSeeded?.category || autoMatchedProduct?.category || category;
     const pricePaise = Math.round(parsedPrice * 100);
-    const parsedStock = Math.max(0, Number(stockText) || 0);
+    const isCountUnit = unit === '1 dozen' || unit === '1 pc';
+    const parsedPrimaryStock = Math.max(0, Number(stockText) || 0);
+    const parsedSubStock = isCountUnit ? 0 : Math.max(0, Number(subStockText) || 0);
 
     const newItem: VendorStockItem = {
       id: `item-${Date.now()}`,
@@ -480,10 +486,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       unit,
       pricePaise,
       mrpPaise: Math.round(pricePaise * 1.15),
-      isInStock: parsedStock > 0,
+      isInStock: parsedPrimaryStock > 0 || parsedSubStock > 0,
       photoUrl: resolvedPhotoUrl,
-      stockKg: parsedStock,
-      stockGrams: 0,
+      stockKg: parsedPrimaryStock,
+      stockGrams: parsedSubStock,
     };
 
     try {
@@ -525,7 +531,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           </View>
 
           <ScrollView
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator={true}
+            persistentScrollbar={true}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.formContent}
           >
@@ -637,37 +644,116 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               })}
             </View>
 
-            {/* 3. Current Stock (Minimal & Simple) */}
+            {/* 3. Current Stock (Dynamic based on selected unit: qty / kg+g / L+ml) */}
             <Text style={styles.fieldLabel}>3. Current Stock</Text>
-            <View style={styles.stockRow}>
-              <View style={styles.stockInputBox}>
-                <TextInput
-                  style={styles.priceInput}
-                  placeholder="10"
-                  placeholderTextColor="#94A3B8"
-                  keyboardType="numeric"
-                  value={stockText}
-                  onChangeText={(t) => setStockText(t.replace(/[^0-9.]/g, ''))}
-                />
-                <Text style={styles.unitSuffix}>{unit.includes('kg') || unit.includes('g') ? 'kg' : 'qty'}</Text>
+            {unit === '1 dozen' || unit === '1 pc' ? (
+              <View style={styles.stockRow}>
+                <View style={styles.stockInputBox}>
+                  <TextInput
+                    style={styles.priceInput}
+                    placeholder="10"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="numeric"
+                    value={stockText}
+                    onChangeText={(t) => setStockText(t.replace(/[^0-9.]/g, ''))}
+                  />
+                  <Text style={styles.unitSuffix}>qty</Text>
+                </View>
+                <View style={styles.stockQuickChips}>
+                  {['5', '10', '20', '50'].map((val) => {
+                    const active = stockText === val;
+                    return (
+                      <TouchableOpacity
+                        key={val}
+                        style={[styles.unitChip, active && styles.unitChipActive]}
+                        onPress={() => setStockText(val)}
+                      >
+                        <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
+                          {val}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
-              <View style={styles.stockQuickChips}>
-                {['5', '10', '20', '50'].map((val) => {
-                  const active = stockText === val;
-                  return (
+            ) : (
+              <View style={styles.stepperGroupRow}>
+                {/* Primary Stepper: KILOS (KG) or LITRES (L) */}
+                <View style={styles.stepperCol}>
+                  <Text style={styles.stepperColLabel}>
+                    {unit === '1 L' || unit === '500 ml' ? 'LITRES (L)' : 'KILOS (KG)'}
+                  </Text>
+                  <View style={styles.stepperPill}>
                     <TouchableOpacity
-                      key={val}
-                      style={[styles.unitChip, active && styles.unitChipActive]}
-                      onPress={() => setStockText(val)}
+                      style={styles.stepperBtn}
+                      onPress={() => {
+                        const cur = Math.max(0, (Number(stockText) || 0) - 1);
+                        setStockText(String(cur));
+                      }}
+                      activeOpacity={0.7}
                     >
-                      <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
-                        {val}
-                      </Text>
+                      <Ionicons name="remove" size={16} color="#334155" />
                     </TouchableOpacity>
-                  );
-                })}
+                    <View style={styles.stepperCenter}>
+                      <Text style={styles.stepperVal}>{Number(stockText) || 0}</Text>
+                      <Text style={styles.stepperUnit}>
+                        {unit === '1 L' || unit === '500 ml' ? 'L' : 'KG'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.stepperBtn}
+                      onPress={() => {
+                        const cur = (Number(stockText) || 0) + 1;
+                        setStockText(String(cur));
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="add" size={16} color="#334155" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Secondary Stepper: GRAMS (G) or MILLILITRES (ML) */}
+                <View style={styles.stepperCol}>
+                  <Text style={styles.stepperColLabel}>
+                    {unit === '1 L' || unit === '500 ml' ? 'MILLILITRES (ML)' : 'GRAMS (G)'}
+                  </Text>
+                  <View style={styles.stepperPill}>
+                    <TouchableOpacity
+                      style={styles.stepperBtn}
+                      onPress={() => {
+                        const cur = Math.max(0, (Number(subStockText) || 0) - 100);
+                        setSubStockText(String(cur));
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="remove" size={16} color="#334155" />
+                    </TouchableOpacity>
+                    <View style={styles.stepperCenter}>
+                      <Text style={styles.stepperVal}>{Number(subStockText) || 0}</Text>
+                      <Text style={styles.stepperUnit}>
+                        {unit === '1 L' || unit === '500 ml' ? 'ML' : 'G'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.stepperBtn}
+                      onPress={() => {
+                        const next = (Number(subStockText) || 0) + 100;
+                        if (next >= 1000) {
+                          setStockText(String((Number(stockText) || 0) + 1));
+                          setSubStockText(String(next - 1000));
+                        } else {
+                          setSubStockText(String(next));
+                        }
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="add" size={16} color="#334155" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
               </View>
-            </View>
+            )}
 
             {/* 4. Product Image: Pre-seeded image beside Upload Photo */}
             <Text style={styles.fieldLabel}>4. Product Image</Text>
@@ -748,15 +834,33 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             </View>
           </ScrollView>
 
-          {/* Footer Submit Button */}
-          <TouchableOpacity
-            style={styles.saveBtn}
-            onPress={handleSave}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-            <Text style={styles.saveBtnText}>Add to Store Stock</Text>
-          </TouchableOpacity>
+          {/* Footer Submit Button (greyed out until required fields are filled) */}
+          {(() => {
+            const isFormValid =
+              name.trim().length > 0 &&
+              priceText.trim().length > 0 &&
+              !Number.isNaN(Number(priceText)) &&
+              Number(priceText) > 0 &&
+              (stockText.trim().length > 0 || subStockText.trim().length > 0);
+            return (
+              <TouchableOpacity
+                style={[styles.saveBtn, !isFormValid && styles.saveBtnDisabled]}
+                onPress={handleSave}
+                disabled={!isFormValid}
+                activeOpacity={0.85}
+              >
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={18}
+                  color={isFormValid ? '#FFFFFF' : '#94A3B8'}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[styles.saveBtnText, !isFormValid && styles.saveBtnTextDisabled]}>
+                  Add to Store Stock
+                </Text>
+              </TouchableOpacity>
+            );
+          })()}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -954,6 +1058,61 @@ const styles = StyleSheet.create({
     gap: 6,
     alignItems: 'center',
   },
+  stepperGroupRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  stepperCol: {
+    flex: 1,
+  },
+  stepperColLabel: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 10.5,
+    color: '#64748B',
+    letterSpacing: 0.4,
+    marginBottom: 6,
+  },
+  stepperPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 14,
+    paddingHorizontal: 5,
+    paddingVertical: 5,
+  },
+  stepperBtn: {
+    width: 34,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  stepperCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 36,
+  },
+  stepperVal: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 16,
+    color: '#0F172A',
+    lineHeight: 19,
+  },
+  stepperUnit: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 1,
+  },
   unitChip: {
     paddingHorizontal: 11,
     paddingVertical: 6,
@@ -1085,9 +1244,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  saveBtnDisabled: {
+    backgroundColor: '#E2E8F0',
+  },
   saveBtnText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 15,
     color: '#FFFFFF',
+  },
+  saveBtnTextDisabled: {
+    color: '#94A3B8',
   },
 });
