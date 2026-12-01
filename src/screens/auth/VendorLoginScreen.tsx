@@ -14,7 +14,9 @@ import {
   useWindowDimensions,
   LayoutChangeEvent,
   Platform,
+  Modal,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dusmintApi } from '../../api-client/client';
@@ -31,6 +33,7 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [isFocused, setIsFocused] = useState(false);
+  const [isBlockedModalOpen, setIsBlockedModalOpen] = useState(false);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     setContainerHeight(e.nativeEvent.layout.height);
@@ -82,8 +85,12 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
       await dusmintApi.sendPhoneOtp(formattedPhone);
       setLoading(false);
       navigation.navigate('VendorOtp', { phone: formattedPhone });
-    } catch {
+    } catch (err: any) {
       setLoading(false);
+      if (err?.response?.status === 403 || err?.response?.data?.blocked) {
+        setIsBlockedModalOpen(true);
+        return;
+      }
       navigation.navigate('VendorOtp', { phone: formattedPhone });
     }
   };
@@ -223,6 +230,34 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
           </Animated.View>
         </View>
       </TouchableWithoutFeedback>
+
+      {/* Blocked Partner Number Dialog */}
+      <Modal
+        visible={isBlockedModalOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setIsBlockedModalOpen(false)}
+      >
+        <View style={styles.blockedBackdrop}>
+          <View style={styles.blockedCard}>
+            <View style={styles.blockedIconCircle}>
+              <Ionicons name="ban-outline" size={28} color="#DC2626" />
+            </View>
+            <Text style={styles.blockedTitle}>Number Blocked</Text>
+            <Text style={styles.blockedMessage}>
+              Your number has been blocked from creating or accessing a DusMint Partner store. Please contact support if you believe this is a mistake.
+            </Text>
+            <TouchableOpacity
+              style={styles.blockedBtn}
+              onPress={() => setIsBlockedModalOpen(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.blockedBtnText}>Okay</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -378,5 +413,62 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 14,
     lineHeight: 18,
+  },
+  blockedBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 28,
+  },
+  blockedCard: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 24,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 14,
+  },
+  blockedIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  blockedTitle: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 19,
+    color: '#0F172A',
+    marginBottom: 8,
+  },
+  blockedMessage: {
+    fontFamily: 'PlusJakartaSans-Regular',
+    fontSize: 13.5,
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  blockedBtn: {
+    width: '100%',
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#047A36',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  blockedBtnText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 15,
+    color: '#FFFFFF',
   },
 });

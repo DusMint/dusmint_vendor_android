@@ -32,7 +32,9 @@ TextInput.defaultProps.maxFontSizeMultiplier = 1;
 // @ts-ignore
 TextInput.defaultProps.style = { fontFamily: 'PlusJakartaSans-Regular' };
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+
+const navigationRef = createNavigationContainerRef<any>();
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -349,6 +351,8 @@ export default function App() {
   const isAuthenticated = useVendorAuthStore((s) => s.isAuthenticated);
   const hasActiveVendor = useVendorAuthStore((s) => s.hasActiveVendor);
   const isHydrated = useVendorAuthStore((s) => s.isHydrated);
+  const accountAlert = useVendorAuthStore((s) => s.accountAlert);
+  const logout = useVendorAuthStore((s) => s.logout);
   const { width: screenWidth } = useWindowDimensions();
   const logoWidth = Math.min(280, Math.max(200, screenWidth * 0.6));
 
@@ -407,7 +411,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
+      <NavigationContainer ref={navigationRef}>
         <StatusBar style="dark" />
         <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false }}>
           <Stack.Screen name="LanguageSelect" component={LanguageSelectScreen} />
@@ -418,6 +422,50 @@ export default function App() {
           <Stack.Screen name="VendorPack" component={VendorPackScreen} />
         </Stack.Navigator>
         <OfflineTopBanner />
+
+        {/* Global Shop Deleted / Number Blocked Popup */}
+        <Modal
+          visible={accountAlert !== null}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+        >
+          <View style={styles.accountAlertBackdrop}>
+            <View style={styles.accountAlertCard}>
+              <View style={styles.accountAlertIconCircle}>
+                <Ionicons
+                  name={accountAlert === 'blocked' ? 'ban-outline' : 'storefront-outline'}
+                  size={28}
+                  color="#DC2626"
+                />
+              </View>
+              <Text style={styles.accountAlertTitle}>
+                {accountAlert === 'blocked' ? 'Number Blocked' : 'Shop Deleted'}
+              </Text>
+              <Text style={styles.accountAlertMessage}>
+                {accountAlert === 'blocked'
+                  ? 'Your number is blocked and shop deleted.'
+                  : 'Your shop has been deleted.'}
+              </Text>
+              <TouchableOpacity
+                style={styles.accountAlertBtn}
+                activeOpacity={0.85}
+                onPress={() => {
+                  logout();
+                  if (navigationRef.isReady()) {
+                    navigationRef.reset({
+                      index: 0,
+                      routes: [{ name: 'VendorLogin' }],
+                    });
+                  }
+                }}
+              >
+                <Text style={styles.accountAlertBtnText}>Okay</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+
         {showSplash && (
           <Animated.View
             pointerEvents="none"
@@ -698,6 +746,63 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 13.5,
     color: '#475569',
+  },
+  accountAlertBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.52)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 28,
+  },
+  accountAlertCard: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 24,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 15,
+  },
+  accountAlertIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  accountAlertTitle: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 19,
+    color: '#0F172A',
+    marginBottom: 8,
+  },
+  accountAlertMessage: {
+    fontFamily: 'PlusJakartaSans-Regular',
+    fontSize: 14,
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  accountAlertBtn: {
+    width: '100%',
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#047A36',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountAlertBtnText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 15,
+    color: '#FFFFFF',
   },
 });
 

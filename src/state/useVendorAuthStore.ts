@@ -26,9 +26,11 @@ interface VendorAuthState {
   pendingOrdersCount: number;
   isStoreOpen: boolean;
   breakUntil: number | null;
+  accountAlert: 'deleted' | 'blocked' | null;
 
   // Actions
   setHydrated: (val: boolean) => void;
+  setAccountAlert: (val: 'deleted' | 'blocked' | null) => void;
   setPendingOrdersCount: (count: number) => void;
   setLanguage: (lang: string) => void;
   setStorePhotoUri: (uri: string | null) => void;
@@ -107,8 +109,10 @@ export const useVendorAuthStore = create<VendorAuthState>()(
       pendingOrdersCount: 2,
       isStoreOpen: true,
       breakUntil: null,
+      accountAlert: null,
 
       setHydrated: (val: boolean) => set({ isHydrated: val }),
+      setAccountAlert: (val: 'deleted' | 'blocked' | null) => set({ accountAlert: val }),
       setPendingOrdersCount: (count: number) => set({ pendingOrdersCount: count }),
 
       setLanguage: (lang: string) => {
@@ -182,6 +186,7 @@ export const useVendorAuthStore = create<VendorAuthState>()(
           selectedLanguage: null,
           isAuthenticated: false,
           hasActiveVendor: false,
+          accountAlert: null,
         });
       },
     }),

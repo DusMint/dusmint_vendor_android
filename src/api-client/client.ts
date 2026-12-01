@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { useVendorNetworkStore } from '../state/useVendorNetworkStore';
+import { useVendorAuthStore } from '../state/useVendorAuthStore';
 import {
   UserProfile,
   Address,
@@ -50,6 +51,13 @@ export class DusmintApiClient {
         if (!error.response) {
           // Verify connectivity (requires 2 consecutive failures) instead of flashing on a 1-off hiccup
           useVendorNetworkStore.getState().checkConnectivity();
+        } else {
+          const data = error.response.data;
+          if (data?.blocked) {
+            useVendorAuthStore.getState().setAccountAlert('blocked');
+          } else if (data?.shopDeleted) {
+            useVendorAuthStore.getState().setAccountAlert('deleted');
+          }
         }
         return Promise.reject(error);
       }
