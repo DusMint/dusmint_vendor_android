@@ -264,8 +264,8 @@ const PRE_SEEDED_PRODUCTS: PreSeededProduct[] = [
   },
 ];
 
-const PRIMARY_UNITS = ['1 kg', '500 g', '1 dozen', '1 pc', '1 L'];
-const SECONDARY_UNITS = ['250 g', '100 g', '500 ml'];
+const PRIMARY_UNITS = ['1 kg', '500 g', '1 pc'];
+const SECONDARY_UNITS = ['1 dozen', '1 L', '250 g', '100 g', '500 ml'];
 
 const normalizeToken = (word: string): string => {
   const lower = word.toLowerCase().trim();
@@ -359,10 +359,31 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
   const handleNameChange = (text: string) => {
     setName(text);
-    setShowDropdown(text.trim().length > 0);
     if (selectedPreSeeded) {
       setSelectedPreSeeded(null);
     }
+
+    // If empty or user just pressed space after finishing a word, hide dropdown
+    if (!text.trim() || text.endsWith(' ')) {
+      setShowDropdown(false);
+      return;
+    }
+
+    // Check the active word being typed: if it's an exact match with no longer alternatives, hide dropdown
+    const tokens = text.trim().toLowerCase().split(/\s+/);
+    const lastToken = tokens[tokens.length - 1];
+    const hasExactOnly =
+      lastToken.length >= 2 &&
+      PRE_SEEDED_PRODUCTS.some(
+        (p) => p.name.toLowerCase() === lastToken || p.keywords.includes(lastToken)
+      ) &&
+      !PRE_SEEDED_PRODUCTS.some(
+        (p) =>
+          (p.name.toLowerCase().startsWith(lastToken) && p.name.toLowerCase() !== lastToken) ||
+          p.keywords.some((kw) => kw.startsWith(lastToken) && kw !== lastToken)
+      );
+
+    setShowDropdown(!hasExactOnly);
   };
 
   const handleSelectAutofill = (product: PreSeededProduct) => {
@@ -577,11 +598,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                 <Text style={styles.unitSuffix}>/{unit}</Text>
               </View>
 
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.inlineUnitsScroll}
-              >
+              <View style={styles.inlineUnitsRow}>
                 {PRIMARY_UNITS.map((u) => {
                   const active = unit === u;
                   return (
@@ -596,7 +613,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                     </TouchableOpacity>
                   );
                 })}
-              </ScrollView>
+              </View>
             </View>
 
             <View style={styles.secondaryUnitsRow}>
@@ -837,7 +854,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   priceInputBox: {
-    width: 118,
+    width: 132,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
@@ -866,9 +883,12 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginLeft: 2,
   },
-  inlineUnitsScroll: {
+  inlineUnitsRow: {
+    flex: 1,
+    flexDirection: 'row',
     gap: 6,
     alignItems: 'center',
+    justifyContent: 'flex-start',
   },
   secondaryUnitsRow: {
     flexDirection: 'row',

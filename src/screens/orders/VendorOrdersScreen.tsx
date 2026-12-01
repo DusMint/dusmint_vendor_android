@@ -842,7 +842,7 @@ const styles = StyleSheet.create({
   contextHeroRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 12,
   },
   contextHeroLabel: {
@@ -869,24 +869,26 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   heroToggleWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
   },
   statusHeadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 6,
+    position: 'relative',
   },
   statusDot: {
+    position: 'absolute',
+    left: -13,
     width: 8,
     height: 8,
     borderRadius: 4,
-    marginRight: 5,
   },
   statusHeadingText: {
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 13.5,
-    letterSpacing: 0.2,
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12.5,
+    letterSpacing: 0.4,
   },
   bigSwitchTrack: {
     width: 58,
