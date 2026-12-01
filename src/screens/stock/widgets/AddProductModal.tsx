@@ -264,8 +264,8 @@ const PRE_SEEDED_PRODUCTS: PreSeededProduct[] = [
   },
 ];
 
-const UNIT_OPTIONS = ['1 kg', '500 g', '250 g', '100 g', '1 pc', '1 dozen', '500 ml', '1 L'];
-const CATEGORY_OPTIONS: ProductCategory[] = ['Vegetables', 'Fruits', 'Meat', 'Dairy'];
+const PRIMARY_UNITS = ['1 kg', '500 g', '1 dozen', '1 pc', '1 L'];
+const SECONDARY_UNITS = ['250 g', '100 g', '500 ml'];
 
 const normalizeToken = (word: string): string => {
   const lower = word.toLowerCase().trim();
@@ -504,90 +504,66 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.formContent}
           >
-            {/* 1. Product Name + Large Scrollable Autofill (max 5 visible rows) */}
-            <Text style={styles.fieldLabel}>1. Product Name</Text>
-            <View style={styles.inputBox}>
-              <Ionicons name="search-outline" size={18} color="#64748B" style={{ marginRight: 8 }} />
-              <TextInput
-                style={styles.textInput}
-                placeholder="e.g. Kashmiri Apples, Tomato, Milk"
-                placeholderTextColor="#94A3B8"
-                value={name}
-                onChangeText={handleNameChange}
-                onFocus={() => {
-                  if (name.trim().length > 0) setShowDropdown(true);
-                }}
-              />
-              {name.length > 0 && (
-                <TouchableOpacity
-                  onPress={() => {
-                    setName('');
-                    setSelectedPreSeeded(null);
-                    setShowDropdown(false);
+            {/* 1. Product Name + Overlayed Scrollable Autofill (max 5 visible rows) */}
+            <View style={styles.nameSectionWrapper}>
+              <Text style={styles.fieldLabel}>1. Product Name</Text>
+              <View style={styles.inputBox}>
+                <Ionicons name="search-outline" size={18} color="#64748B" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="e.g. Kashmiri Apples, Tomato, Milk"
+                  placeholderTextColor="#94A3B8"
+                  value={name}
+                  onChangeText={handleNameChange}
+                  onFocus={() => {
+                    if (name.trim().length > 0) setShowDropdown(true);
                   }}
-                >
-                  <Ionicons name="close-circle" size={18} color="#94A3B8" />
-                </TouchableOpacity>
+                />
+                {name.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setName('');
+                      setSelectedPreSeeded(null);
+                      setShowDropdown(false);
+                    }}
+                  >
+                    <Ionicons name="close-circle" size={18} color="#94A3B8" />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {/* Overlayed Scrollable Autofill Dropdown (image + name only, up to 5 items) */}
+              {showDropdown && matchedProducts.length > 0 && (
+                <View style={styles.autofillOverlay}>
+                  <ScrollView
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                    style={styles.autofillScroll}
+                  >
+                    {matchedProducts.map((item, idx) => (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={[
+                          styles.autofillRow,
+                          idx < matchedProducts.length - 1 && styles.autofillRowBorder,
+                        ]}
+                        onPress={() => handleSelectAutofill(item)}
+                        activeOpacity={0.75}
+                      >
+                        <Image source={{ uri: item.photoUrl }} style={styles.autofillThumb} />
+                        <Text style={styles.autofillName} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
               )}
             </View>
 
-            {/* Big Scrollable Autofill Dropdown showing up to 5 items at a time */}
-            {showDropdown && matchedProducts.length > 0 && (
-              <View style={styles.autofillContainer}>
-                <ScrollView
-                  nestedScrollEnabled
-                  keyboardShouldPersistTaps="handled"
-                  style={styles.autofillScroll}
-                >
-                  {matchedProducts.map((item, idx) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[
-                        styles.autofillRow,
-                        idx < matchedProducts.length - 1 && styles.autofillRowBorder,
-                      ]}
-                      onPress={() => handleSelectAutofill(item)}
-                      activeOpacity={0.75}
-                    >
-                      <Image source={{ uri: item.photoUrl }} style={styles.autofillThumb} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.autofillName}>{item.name}</Text>
-                        <Text style={styles.autofillMeta}>
-                          {item.category} • ₹{item.defaultPrice}/{item.defaultUnit}
-                        </Text>
-                      </View>
-                      <Ionicons name="add-circle-outline" size={20} color="#047A36" />
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-
-            {/* Category selector (auto-updated when matched, editable anytime) */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-            >
-              {CATEGORY_OPTIONS.map((cat) => {
-                const active = category === cat;
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[styles.catChip, active && styles.catChipActive]}
-                    onPress={() => setCategory(cat)}
-                  >
-                    <Text style={[styles.catChipText, active && styles.catChipTextActive]}>
-                      {cat}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-
-            {/* 2. Price & Unit */}
+            {/* 2. Price & Unit (Compact price input + most-used units beside it) */}
             <Text style={styles.fieldLabel}>2. Price & Unit</Text>
-            <View style={styles.priceRow}>
+            <View style={styles.priceAndUnitsRow}>
               <View style={styles.priceInputBox}>
                 <Text style={styles.rupeePrefix}>₹</Text>
                 <TextInput
@@ -598,16 +574,33 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   value={priceText}
                   onChangeText={(t) => setPriceText(t.replace(/[^0-9.]/g, ''))}
                 />
-                <Text style={styles.unitSuffix}>/ {unit}</Text>
+                <Text style={styles.unitSuffix}>/{unit}</Text>
               </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.inlineUnitsScroll}
+              >
+                {PRIMARY_UNITS.map((u) => {
+                  const active = unit === u;
+                  return (
+                    <TouchableOpacity
+                      key={u}
+                      style={[styles.unitChip, active && styles.unitChipActive]}
+                      onPress={() => setUnit(u)}
+                    >
+                      <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
+                        {u}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipRow}
-            >
-              {UNIT_OPTIONS.map((u) => {
+            <View style={styles.secondaryUnitsRow}>
+              {SECONDARY_UNITS.map((u) => {
                 const active = unit === u;
                 return (
                   <TouchableOpacity
@@ -621,7 +614,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </View>
 
             {/* 3. Product Image: Pre-seeded image beside Upload Photo */}
             <Text style={styles.fieldLabel}>3. Product Image</Text>
@@ -788,38 +781,46 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     color: '#0F172A',
   },
-  // Big scrollable autofill dropdown capped at 5 items height (~58px * 5 = 290px)
-  autofillContainer: {
-    marginTop: 6,
+  nameSectionWrapper: {
+    position: 'relative',
+    zIndex: 50,
+  },
+  // Overlayed scrollable autofill dropdown capped at 5 items height (~52px * 5 = 260px)
+  autofillOverlay: {
+    position: 'absolute',
+    top: 78,
+    left: 0,
+    right: 0,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: '#BBF7D0',
     borderRadius: 14,
     overflow: 'hidden',
-    maxHeight: 290,
-    elevation: 4,
+    maxHeight: 260,
+    elevation: 12,
+    zIndex: 999,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
   },
   autofillScroll: {
-    maxHeight: 290,
+    maxHeight: 260,
   },
   autofillRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 58,
+    paddingVertical: 8,
+    minHeight: 52,
   },
   autofillRowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
   autofillThumb: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: 8,
     backgroundColor: '#F1F5F9',
     marginRight: 10,
@@ -828,69 +829,52 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 14.5,
     color: '#0F172A',
+    flex: 1,
   },
-  autofillMeta: {
-    fontFamily: 'PlusJakartaSans-Regular',
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 1,
-  },
-  chipRow: {
-    gap: 8,
-    paddingVertical: 8,
-  },
-  catChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  catChipActive: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#047A36',
-  },
-  catChipText: {
-    fontFamily: 'PlusJakartaSans-Medium',
-    fontSize: 12,
-    color: '#475569',
-  },
-  catChipTextActive: {
-    color: '#047A36',
-    fontFamily: 'PlusJakartaSans-SemiBold',
-  },
-  priceRow: {
+  priceAndUnitsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
   priceInputBox: {
-    flex: 1,
+    width: 118,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
     borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 46,
+    paddingHorizontal: 10,
+    height: 44,
   },
   rupeePrefix: {
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 16,
+    fontSize: 15,
     color: '#047A36',
-    marginRight: 6,
+    marginRight: 4,
   },
   priceInput: {
     flex: 1,
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 16,
+    fontSize: 15,
     color: '#0F172A',
+    paddingVertical: 0,
   },
   unitSuffix: {
     fontFamily: 'PlusJakartaSans-Medium',
-    fontSize: 13,
+    fontSize: 12,
     color: '#64748B',
+    marginLeft: 2,
+  },
+  inlineUnitsScroll: {
+    gap: 6,
+    alignItems: 'center',
+  },
+  secondaryUnitsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
   },
   unitChip: {
     paddingHorizontal: 11,

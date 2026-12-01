@@ -273,6 +273,16 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
 
   const selectedVendor = vendors.find((v) => v.id === selectedVendorId) || vendors[0];
 
+  const switchAnim = useRef(new Animated.Value(isStoreOpen ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(switchAnim, {
+      toValue: isStoreOpen ? 1 : 0,
+      duration: 380,
+      useNativeDriver: false,
+    }).start();
+  }, [isStoreOpen, switchAnim]);
+
   // Store status toggle handler (Synchronized globally)
   const handleToggleStoreStatus = () => {
     const nextState = !isStoreOpen;
@@ -354,12 +364,12 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle="dark-content" />
 
-      {/* Soft Green Gradient Accent Header Background */}
+      {/* Soft Green / Red Gradient Accent Header Background */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg width="100%" height={260}>
           <Defs>
             <SvgGradient id="ordersAccentGrad" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor="#E8F5EC" />
+              <Stop offset="0%" stopColor={isStoreOpen ? '#E8F5EC' : '#FEE2E2'} />
               <Stop offset="100%" stopColor="#FFFFFF" />
             </SvgGradient>
           </Defs>
@@ -372,10 +382,15 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#047A36']} />}
       >
-        {/* Screen Header - Simple Title on Left, Real-Time Date & Time on Right */}
+        {/* Screen Header - Simple Title on Left, Closed Label + Real-Time Date & Time on Right */}
         <View style={styles.headerRow}>
           <Text style={styles.screenTitle}>Orders</Text>
-          <Text style={styles.headerTimeText}>{currentDateTime}</Text>
+          <View style={styles.headerRightCol}>
+            {!isStoreOpen && (
+              <Text style={styles.storeClosedText}>Store is closed • </Text>
+            )}
+            <Text style={styles.headerTimeText}>{currentDateTime}</Text>
+          </View>
         </View>
 
         {/* 1. Minimal High-Value Shopkeeper Overview */}
@@ -392,16 +407,13 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
               </View>
             </View>
 
-            {/* Right Column: Minimal Online/Offline Toggle above Take Break Button */}
-            <View style={styles.heroActionsCol}>
-              <TouchableOpacity
-                style={[
-                  styles.statusTogglePill,
-                  isStoreOpen ? styles.statusToggleOnline : styles.statusToggleOffline,
-                ]}
-                onPress={handleToggleStoreStatus}
-                activeOpacity={0.8}
-              >
+            {/* Right Column: Clean Online/Offline Heading above Bigger Smooth Toggle Switch */}
+            <TouchableOpacity
+              style={styles.heroToggleWrapper}
+              onPress={handleToggleStoreStatus}
+              activeOpacity={0.85}
+            >
+              <View style={styles.statusHeadingRow}>
                 <View
                   style={[
                     styles.statusDot,
@@ -410,43 +422,41 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                 />
                 <Text
                   style={[
-                    styles.statusToggleText,
-                    { color: isStoreOpen ? '#15803D' : '#B91C1C' },
+                    styles.statusHeadingText,
+                    { color: isStoreOpen ? '#15803D' : '#DC2626' },
                   ]}
                 >
                   {isStoreOpen ? 'Online' : 'Offline'}
                 </Text>
-                <View
-                  style={[
-                    styles.miniSwitchTrack,
-                    { backgroundColor: isStoreOpen ? '#16A34A' : '#DC2626' },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.miniSwitchThumb,
-                      isStoreOpen ? styles.miniSwitchThumbOn : styles.miniSwitchThumbOff,
-                    ]}
-                  />
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.breakBtnPill, isOnBreak && styles.breakBtnPillActive]}
-                onPress={() => setShowBreakModal(true)}
-                activeOpacity={0.75}
+              </View>
+              <Animated.View
+                style={[
+                  styles.bigSwitchTrack,
+                  {
+                    backgroundColor: switchAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ['#DC2626', '#16A34A'],
+                    }),
+                  },
+                ]}
               >
-                <Ionicons
-                  name={isOnBreak ? 'cafe' : 'pause-circle-outline'}
-                  size={14}
-                  color={isOnBreak ? '#B45309' : '#000000'}
-                  style={{ marginRight: 4 }}
+                <Animated.View
+                  style={[
+                    styles.bigSwitchThumb,
+                    {
+                      transform: [
+                        {
+                          translateX: switchAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0, 26],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
                 />
-                <Text style={[styles.breakBtnText, isOnBreak && styles.breakBtnTextActive]}>
-                  {isOnBreak ? `On Break (${breakMinutesLeft}m)` : 'Take Break'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+              </Animated.View>
+            </TouchableOpacity>
           </View>
 
           {/* Subtle Divider */}
@@ -803,54 +813,16 @@ const styles = StyleSheet.create({
     color: '#334155',
     letterSpacing: -0.1,
   },
-  statusTogglePill: {
+  headerRightCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1.5,
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
   },
-  statusToggleOpen: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#BBF7D0',
-  },
-  statusToggleClosed: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  statusToggleBreak: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    marginRight: 6,
-  },
-  statusDotOpen: {
-    backgroundColor: '#047A36',
-  },
-  statusDotClosed: {
-    backgroundColor: '#DC2626',
-  },
-  statusDotBreak: {
-    backgroundColor: '#D97706',
-  },
-  statusToggleText: {
+  storeClosedText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 11,
-    letterSpacing: 0.3,
-  },
-  statusToggleTextOpen: {
-    color: '#047A36',
-  },
-  statusToggleTextClosed: {
+    fontSize: 13,
     color: '#DC2626',
-  },
-  statusToggleTextBreak: {
-    color: '#B45309',
   },
 
   // Minimal High-Value Shopkeeper Overview Card
@@ -896,55 +868,43 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     letterSpacing: -0.5,
   },
-  heroActionsCol: {
-    alignItems: 'flex-end',
-    gap: 7,
-  },
-  statusTogglePill: {
-    flexDirection: 'row',
+  heroToggleWrapper: {
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: 1.5,
-  },
-  statusToggleOnline: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
-  },
-  statusToggleOffline: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    marginRight: 6,
-  },
-  statusToggleText: {
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 12,
-    marginRight: 8,
-  },
-  miniSwitchTrack: {
-    width: 28,
-    height: 16,
-    borderRadius: 8,
-    padding: 2,
     justifyContent: 'center',
   },
-  miniSwitchThumb: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+  statusHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 5,
+  },
+  statusHeadingText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 13.5,
+    letterSpacing: 0.2,
+  },
+  bigSwitchTrack: {
+    width: 58,
+    height: 32,
+    borderRadius: 16,
+    padding: 3,
+    justifyContent: 'center',
+  },
+  bigSwitchThumb: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: '#FFFFFF',
-  },
-  miniSwitchThumbOn: {
-    alignSelf: 'flex-end',
-  },
-  miniSwitchThumbOff: {
-    alignSelf: 'flex-start',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 3,
+    elevation: 3,
   },
   breakBtnPill: {
     flexDirection: 'row',

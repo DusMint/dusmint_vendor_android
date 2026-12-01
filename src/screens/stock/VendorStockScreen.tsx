@@ -1057,10 +1057,9 @@ export const VendorStockScreen: React.FC = () => {
         }}
       />
 
-      {/* Master Catalogue Database Modal */}
-      <AddMasterCatalogueModal
+      {/* Quick Add Product Dialog with Smart Autofill & Image Picker */}
+      <AddProductModal
         visible={isMasterModalOpen}
-        existingItemNames={existingNames}
         onClose={() => setIsMasterModalOpen(false)}
         onAddItem={handleAddItemFromCatalogue}
       />
