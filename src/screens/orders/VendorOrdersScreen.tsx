@@ -414,12 +414,6 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
               activeOpacity={0.85}
             >
               <View style={styles.statusHeadingRow}>
-                <View
-                  style={[
-                    styles.statusDot,
-                    { backgroundColor: isStoreOpen ? '#16A34A' : '#DC2626' },
-                  ]}
-                />
                 <Text
                   style={[
                     styles.statusHeadingText,
@@ -428,6 +422,12 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                 >
                   {isStoreOpen ? 'Online' : 'Offline'}
                 </Text>
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: isStoreOpen ? '#16A34A' : '#DC2626' },
+                  ]}
+                />
               </View>
               <Animated.View
                 style={[
@@ -876,14 +876,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 6,
-    position: 'relative',
   },
   statusDot: {
-    position: 'absolute',
-    left: -13,
     width: 8,
     height: 8,
     borderRadius: 4,
+    marginLeft: 6,
   },
   statusHeadingText: {
     fontFamily: 'PlusJakartaSans-Medium',

@@ -288,6 +288,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [priceText, setPriceText] = useState('');
+  const [stockText, setStockText] = useState('10');
   const [unit, setUnit] = useState('1 kg');
   const [category, setCategory] = useState<ProductCategory>('Vegetables');
   const [selectedPreSeeded, setSelectedPreSeeded] = useState<PreSeededProduct | null>(null);
@@ -300,6 +301,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     if (!visible) {
       setName('');
       setPriceText('');
+      setStockText('10');
       setUnit('1 kg');
       setCategory('Vegetables');
       setSelectedPreSeeded(null);
@@ -468,6 +470,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
     const resolvedCategory = selectedPreSeeded?.category || autoMatchedProduct?.category || category;
     const pricePaise = Math.round(parsedPrice * 100);
+    const parsedStock = Math.max(0, Number(stockText) || 0);
 
     const newItem: VendorStockItem = {
       id: `item-${Date.now()}`,
@@ -477,9 +480,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       unit,
       pricePaise,
       mrpPaise: Math.round(pricePaise * 1.15),
-      isInStock: true,
+      isInStock: parsedStock > 0,
       photoUrl: resolvedPhotoUrl,
-      stockKg: 10,
+      stockKg: parsedStock,
       stockGrams: 0,
     };
 
@@ -500,7 +503,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 20 : 0}
       >
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -633,8 +637,40 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               })}
             </View>
 
-            {/* 3. Product Image: Pre-seeded image beside Upload Photo */}
-            <Text style={styles.fieldLabel}>3. Product Image</Text>
+            {/* 3. Current Stock (Minimal & Simple) */}
+            <Text style={styles.fieldLabel}>3. Current Stock</Text>
+            <View style={styles.stockRow}>
+              <View style={styles.stockInputBox}>
+                <TextInput
+                  style={styles.priceInput}
+                  placeholder="10"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="numeric"
+                  value={stockText}
+                  onChangeText={(t) => setStockText(t.replace(/[^0-9.]/g, ''))}
+                />
+                <Text style={styles.unitSuffix}>{unit.includes('kg') || unit.includes('g') ? 'kg' : 'qty'}</Text>
+              </View>
+              <View style={styles.stockQuickChips}>
+                {['5', '10', '20', '50'].map((val) => {
+                  const active = stockText === val;
+                  return (
+                    <TouchableOpacity
+                      key={val}
+                      style={[styles.unitChip, active && styles.unitChipActive]}
+                      onPress={() => setStockText(val)}
+                    >
+                      <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
+                        {val}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* 4. Product Image: Pre-seeded image beside Upload Photo */}
+            <Text style={styles.fieldLabel}>4. Product Image</Text>
             <View style={styles.imagePickerRow}>
               {/* Pre-seeded matched image card */}
               {activePreSeeded ? (
@@ -895,6 +931,28 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
     marginTop: 8,
+  },
+  stockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stockInputBox: {
+    width: 104,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    height: 44,
+  },
+  stockQuickChips: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
   },
   unitChip: {
     paddingHorizontal: 11,
