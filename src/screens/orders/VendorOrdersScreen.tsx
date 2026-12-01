@@ -36,6 +36,26 @@ const formatCurrentDateTime = (date: Date): string => {
   return `${dayName} ${dayNum} ${monthName}, ${hours}:${minuteStr} ${ampm}`;
 };
 
+// Format order placed time (e.g. "10:42 am")
+const formatOrderPlacedTime = (createdAt?: string, fallbackSlot?: string): string => {
+  if (createdAt) {
+    const parsed = new Date(createdAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      let hours = parsed.getHours();
+      const minutes = parsed.getMinutes();
+      const ampm = hours >= 12 ? 'pm' : 'am';
+      hours = hours % 12 || 12;
+      const minuteStr = minutes < 10 ? '0' + minutes : String(minutes);
+      return `${hours}:${minuteStr} ${ampm}`;
+    }
+  }
+  if (fallbackSlot) {
+    const match = fallbackSlot.match(/(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)/);
+    if (match) return match[1].toLowerCase();
+  }
+  return 'Just now';
+};
+
 // Realistic Rich Fallback Vendors for Gupta Traders
 const FALLBACK_VENDORS: VendorProfileInfo[] = [
   {
@@ -253,15 +273,16 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
 
   const selectedVendor = vendors.find((v) => v.id === selectedVendorId) || vendors[0];
 
-  // Store status toggle handler (Synchronized globally across Orders & Profile tabs)
+  // Store status toggle handler (Synchronized globally)
   const handleToggleStoreStatus = () => {
     const nextState = !isStoreOpen;
     setStoreOpen(nextState);
     try {
       Vibration.vibrate(20);
     } catch {}
-    if (selectedVendorId) {
-      dusmintApi.toggleVendorStatus(selectedVendorId, nextState).catch((err) => {
+    const targetId = activeVendor?.id || selectedVendorId;
+    if (targetId) {
+      dusmintApi.toggleVendorStatus(targetId, nextState).catch((err) => {
         console.warn('Backend toggle vendor status warning:', err);
       });
     }
@@ -371,22 +392,61 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
               </View>
             </View>
 
-            {/* Minimalist Break Action Button */}
-            <TouchableOpacity
-              style={[styles.breakBtnPill, isOnBreak && styles.breakBtnPillActive]}
-              onPress={() => setShowBreakModal(true)}
-              activeOpacity={0.75}
-            >
-              <Ionicons
-                name={isOnBreak ? 'cafe' : 'pause-circle-outline'}
-                size={14}
-                color={isOnBreak ? '#B45309' : '#000000'}
-                style={{ marginRight: 4 }}
-              />
-              <Text style={[styles.breakBtnText, isOnBreak && styles.breakBtnTextActive]}>
-                {isOnBreak ? `On Break (${breakMinutesLeft}m)` : 'Take Break'}
-              </Text>
-            </TouchableOpacity>
+            {/* Right Column: Minimal Online/Offline Toggle above Take Break Button */}
+            <View style={styles.heroActionsCol}>
+              <TouchableOpacity
+                style={[
+                  styles.statusTogglePill,
+                  isStoreOpen ? styles.statusToggleOnline : styles.statusToggleOffline,
+                ]}
+                onPress={handleToggleStoreStatus}
+                activeOpacity={0.8}
+              >
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: isStoreOpen ? '#16A34A' : '#DC2626' },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.statusToggleText,
+                    { color: isStoreOpen ? '#15803D' : '#B91C1C' },
+                  ]}
+                >
+                  {isStoreOpen ? 'Online' : 'Offline'}
+                </Text>
+                <View
+                  style={[
+                    styles.miniSwitchTrack,
+                    { backgroundColor: isStoreOpen ? '#16A34A' : '#DC2626' },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.miniSwitchThumb,
+                      isStoreOpen ? styles.miniSwitchThumbOn : styles.miniSwitchThumbOff,
+                    ]}
+                  />
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.breakBtnPill, isOnBreak && styles.breakBtnPillActive]}
+                onPress={() => setShowBreakModal(true)}
+                activeOpacity={0.75}
+              >
+                <Ionicons
+                  name={isOnBreak ? 'cafe' : 'pause-circle-outline'}
+                  size={14}
+                  color={isOnBreak ? '#B45309' : '#000000'}
+                  style={{ marginRight: 4 }}
+                />
+                <Text style={[styles.breakBtnText, isOnBreak && styles.breakBtnTextActive]}>
+                  {isOnBreak ? `On Break (${breakMinutesLeft}m)` : 'Take Break'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Subtle Divider */}
@@ -432,7 +492,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
           {(
             [
               { key: 'to_pack', label: 'To Pack', count: toPackOrders.length },
-              { key: 'ready', label: 'Ready', count: readyOrders.length },
+              { key: 'ready', label: 'Picked', count: readyOrders.length },
               { key: 'delivered', label: 'Delivered', count: deliveredOrders.length },
             ] as const
           ).map((tab, idx) => {
@@ -492,22 +552,31 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
 
           return (
             <View key={order.partId} style={[styles.orderCard, isReady && styles.orderCardReady]}>
-              {/* Card Header: Order Code, Time Slot, and Take-Home Payout */}
+              {/* Card Header: Order Code, Placed Time & Driver Partner, and Amount */}
               <View style={styles.cardHeaderRow}>
-                <View>
+                <View style={{ flex: 1, marginRight: 12 }}>
                   <View style={styles.orderCodeRow}>
                     <Text style={styles.orderCodeText}>{order.orderCode}</Text>
                   </View>
                   <View style={styles.slotRow}>
-                    <Ionicons name="time-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
-                    <Text style={styles.slotText}>{order.slotTime || 'Morning Slot'}</Text>
+                    <View style={styles.orderTimeBadge}>
+                      <Ionicons name="time-outline" size={12} color="#047A36" style={{ marginRight: 4 }} />
+                      <Text style={styles.orderTimeBadgeText}>
+                        {formatOrderPlacedTime(order.createdAt, order.slotTime)}
+                      </Text>
+                    </View>
+                    <View style={styles.driverMetaRow}>
+                      <Ionicons name="person-outline" size={12} color="#475569" style={{ marginRight: 4 }} />
+                      <Text style={styles.slotText} numberOfLines={1}>
+                        {order.driverName || order.riderName || 'Assigning Partner'}
+                      </Text>
+                    </View>
                   </View>
                 </View>
 
-                {/* Direct Store Net Payout */}
+                {/* Order Amount */}
                 <View style={styles.payoutBox}>
                   <Text style={styles.payoutAmountText}>₹{netPayout}</Text>
-                  <Text style={styles.payoutSubText}>Store Payout</Text>
                 </View>
               </View>
 
@@ -827,6 +896,56 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     letterSpacing: -0.5,
   },
+  heroActionsCol: {
+    alignItems: 'flex-end',
+    gap: 7,
+  },
+  statusTogglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1.5,
+  },
+  statusToggleOnline: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+  },
+  statusToggleOffline: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginRight: 6,
+  },
+  statusToggleText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 12,
+    marginRight: 8,
+  },
+  miniSwitchTrack: {
+    width: 28,
+    height: 16,
+    borderRadius: 8,
+    padding: 2,
+    justifyContent: 'center',
+  },
+  miniSwitchThumb: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+  },
+  miniSwitchThumbOn: {
+    alignSelf: 'flex-end',
+  },
+  miniSwitchThumbOff: {
+    alignSelf: 'flex-start',
+  },
   breakBtnPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1031,18 +1150,44 @@ const styles = StyleSheet.create({
   slotRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
+  },
+  orderTimeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  orderTimeBadgeText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 11.5,
+    color: '#047A36',
+  },
+  driverMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
   slotText: {
-    fontFamily: 'PlusJakartaSans-Regular',
-    fontSize: 13,
-    color: '#475569',
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#334155',
   },
   payoutBox: {
     alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   payoutAmountText: {
-    fontFamily: 'PlusJakartaSans-Medium',
+    fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 21,
     color: '#047A36',
     letterSpacing: -0.3,

@@ -21,7 +21,7 @@ import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { dusmintApi } from '../../api-client/client';
 import { VendorStockItem } from '../../api-client/types';
-import { AddMasterCatalogueModal } from './widgets/AddMasterCatalogueModal';
+import { AddProductModal } from './widgets/AddProductModal';
 import { useVendorStockStore } from '../../state/useVendorStockStore';
 import { subscribeVendorInventory } from '../../services/realtimeInventory';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
