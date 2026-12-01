@@ -194,6 +194,8 @@ export interface VendorOrderPart {
   packedWeightGrams?: number | null;
   sealQr?: string | null;
   createdAt?: string;
+  driverName?: string | null;
+  riderName?: string | null;
   items: VendorOrderItem[];
 }
 

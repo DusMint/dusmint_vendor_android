@@ -18,7 +18,6 @@ import { VendorProfileInfo } from '../../api-client/types';
 
 // Widgets
 import { VendorProfileHeader } from './widgets/VendorProfileHeader';
-import { VendorStatusCard } from './widgets/VendorStatusCard';
 import { VendorOptionsCard, VendorOptionItem } from './widgets/VendorOptionsCard';
 import { VendorDetailSheet } from './widgets/VendorDetailSheet';
 import { VendorAppFooter } from './widgets/VendorAppFooter';
@@ -35,7 +34,6 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
   const selectedLanguage = (useVendorAuthStore((s) => s.selectedLanguage) as 'en' | 'hi') || 'en';
   const setLanguage = useVendorAuthStore((s) => s.setLanguage);
   const logout = useVendorAuthStore((s) => s.logout);
-  const isStoreOpen = useVendorAuthStore((s) => s.isStoreOpen);
   const setStoreOpen = useVendorAuthStore((s) => s.setStoreOpen);
 
   const [vendors, setVendors] = useState<VendorProfileInfo[]>([]);
@@ -43,7 +41,6 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
-  const [isTogglingStatus, setIsTogglingStatus] = useState(false);
 
   // Detail Sheet State (opened when menu option is pressed)
   const [activeDetailOptionId, setActiveDetailOptionId] = useState<string | null>(null);
@@ -164,24 +161,6 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
     setRefreshing(true);
     loadVendorProfile();
   }, [loadVendorProfile]);
-
-  // Toggle Live Store Status
-  const handleToggleStatus = async (newVal: boolean) => {
-    setStoreOpen(newVal);
-    showToast(newVal ? 'Store is Online & Accepting Orders' : 'Store is Closed');
-
-    const cur = activeVendor || persistedVendor || useVendorAuthStore.getState().activeVendor;
-    if (!cur?.id) return;
-
-    try {
-      setIsTogglingStatus(true);
-      await dusmintApi.toggleVendorStatus(cur.id, newVal);
-    } catch (err: any) {
-      console.warn('Backend toggle vendor status warning:', err);
-    } finally {
-      setIsTogglingStatus(false);
-    }
-  };
 
   // Switch Dukaan (if partner has multiple outlets)
   const handleSwitchStore = () => {
@@ -304,14 +283,7 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
           onSwitchStore={vendors.length > 1 ? handleSwitchStore : undefined}
         />
 
-        {/* 2. Live Store Online / Offline Toggle Card */}
-        <VendorStatusCard
-          isOpen={isStoreOpen}
-          onToggle={handleToggleStatus}
-          isLoading={isTogglingStatus}
-        />
-
-        {/* 3. Minimalist Options List Card (Clean, no colorful badges) */}
+        {/* 2. Minimalist Options List Card (Clean, no colorful badges) */}
         <VendorOptionsCard
           options={optionsData}
           onOptionPress={handleOptionPress}
