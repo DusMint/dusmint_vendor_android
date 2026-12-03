@@ -307,8 +307,8 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   wordmarkImage: {
-    width: 126,
-    height: 44,
+    width: 108,
+    height: 36,
   },
   sheetSubtitle: {
     fontSize: 15,
