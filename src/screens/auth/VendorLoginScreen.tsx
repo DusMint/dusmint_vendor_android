@@ -150,10 +150,11 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
           >
             {/* 1. DusMint Word Logo + Change Language Quick Link */}
             <View style={styles.wordLogoRow}>
-              <Text style={styles.brandWordLogo}>
-                <Text style={styles.brandDus}>dus</Text>
-                <Text style={styles.brandMint}>mint</Text>
-              </Text>
+              <Image
+                source={require('../../../assets/images/dusmint_wordmark.png')}
+                style={styles.wordmarkImage}
+                resizeMode="contain"
+              />
               <TouchableOpacity
                 onPress={() => navigation.navigate('LanguageSelect')}
                 activeOpacity={0.7}
@@ -305,16 +306,9 @@ const styles = StyleSheet.create({
     color: '#047A36',
     textDecorationLine: 'underline',
   },
-  brandWordLogo: {
-    fontSize: 27,
-    fontFamily: 'PlusJakartaSans-Medium',
-    letterSpacing: -0.6,
-  },
-  brandDus: {
-    color: '#0F172A',
-  },
-  brandMint: {
-    color: '#047A36',
+  wordmarkImage: {
+    width: 126,
+    height: 44,
   },
   sheetSubtitle: {
     fontSize: 15,
