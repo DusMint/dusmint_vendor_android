@@ -21,6 +21,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { VendorProfileInfo } from '../../../api-client/types';
 import { dusmintApi } from '../../../api-client/client';
 import { useVendorAuthStore } from '../../../state/useVendorAuthStore';
+import {
+  MedicalComplianceFields,
+  categoryIncludesMedicine,
+} from '../../../components/MedicalComplianceFields';
 
 interface Props {
   visible: boolean;
@@ -35,6 +39,7 @@ const CATEGORIES = [
   { id: 'fruits', label: 'Fruits' },
   { id: 'dairy', label: 'Dairy & Milk' },
   { id: 'bakery', label: 'Bakery' },
+  { id: 'medicine', label: 'Medical Store' },
 ];
 
 export const EditVendorModal: React.FC<Props> = ({
@@ -57,8 +62,13 @@ export const EditVendorModal: React.FC<Props> = ({
   const [address, setAddress] = useState('');
   const [category, setCategory] = useState('groceries');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [drugLicenseNo, setDrugLicenseNo] = useState('');
+  const [pharmacistName, setPharmacistName] = useState('');
+  const [drugLicensePhotoUri, setDrugLicensePhotoUri] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const hasMedicineCategory = categoryIncludesMedicine(category);
 
   useEffect(() => {
     if (visible && !wasVisibleRef.current) {
@@ -86,6 +96,9 @@ export const EditVendorModal: React.FC<Props> = ({
         setBankOrUpi(vendor.bank_or_upi || '');
         setAddress(vendor.address || '');
         setCategory(vendor.category || 'groceries');
+        setDrugLicenseNo(vendor.drug_license_no || '');
+        setPharmacistName(vendor.pharmacist_name || '');
+        setDrugLicensePhotoUri(vendor.drug_license_photo_url || null);
         const existingPhoto =
           (vendor.shop_photo_urls && vendor.shop_photo_urls.length > 0
             ? vendor.shop_photo_urls[0]
@@ -184,6 +197,14 @@ export const EditVendorModal: React.FC<Props> = ({
       setError('Please enter payment UPI ID');
       return;
     }
+    if (hasMedicineCategory && drugLicenseNo.trim().length < 3) {
+      setError('Please enter a valid Drug License No. for your Medical Store');
+      return;
+    }
+    if (hasMedicineCategory && pharmacistName.trim().length < 2) {
+      setError('Please enter the Registered Pharmacist Name');
+      return;
+    }
 
     if (!vendor?.id) {
       Alert.alert('Error', 'Vendor record not loaded');
@@ -200,6 +221,13 @@ export const EditVendorModal: React.FC<Props> = ({
         category,
         address: address.trim() || undefined,
         shopPhotoUrls: photoUri ? [photoUri] : undefined,
+        ...(hasMedicineCategory
+          ? {
+              drugLicenseNo: drugLicenseNo.trim(),
+              pharmacistName: pharmacistName.trim(),
+              drugLicensePhoto: drugLicensePhotoUri || undefined,
+            }
+          : {}),
       });
 
       const persistedPhotos =
@@ -222,6 +250,14 @@ export const EditVendorModal: React.FC<Props> = ({
         category,
         address: address.trim() || vendor.address,
         shop_photo_urls: persistedPhotos,
+        ...(hasMedicineCategory
+          ? {
+              drug_license_no: res.vendor?.drug_license_no ?? drugLicenseNo.trim(),
+              pharmacist_name: res.vendor?.pharmacist_name ?? pharmacistName.trim(),
+              drug_license_photo_url:
+                res.vendor?.drug_license_photo_url ?? drugLicensePhotoUri ?? vendor.drug_license_photo_url,
+            }
+          : {}),
       };
 
       onProfileUpdated(updatedVendor);
@@ -386,6 +422,24 @@ export const EditVendorModal: React.FC<Props> = ({
                   </View>
                 )}
               </View>
+
+              {/* Conditional Medical Store Compliance (ONLY for Medical Stores) */}
+              {hasMedicineCategory && (
+                <MedicalComplianceFields
+                  drugLicenseNo={drugLicenseNo}
+                  onChangeDrugLicenseNo={(t) => {
+                    setDrugLicenseNo(t);
+                    setError('');
+                  }}
+                  pharmacistName={pharmacistName}
+                  onChangePharmacistName={(t) => {
+                    setPharmacistName(t);
+                    setError('');
+                  }}
+                  drugLicensePhotoUri={drugLicensePhotoUri}
+                  onChangeDrugLicensePhotoUri={setDrugLicensePhotoUri}
+                />
+              )}
 
               {/* UPI ID */}
               <View style={styles.inputGroup}>

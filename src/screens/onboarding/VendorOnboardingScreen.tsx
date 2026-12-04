@@ -20,6 +20,10 @@ import * as Location from 'expo-location';
 import { reverseGeocodeWithOla } from '../../utils/geo';
 import { dusmintApi } from '../../api-client/client';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
+import {
+  MedicalComplianceFields,
+  categoryIncludesMedicine,
+} from '../../components/MedicalComplianceFields';
 
 // Safe dynamic loader to prevent fatal crash if running an older APK without ExponentImagePicker compiled
 let ImagePicker: any = null;
@@ -58,6 +62,11 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const [shopPhotoUri, setShopPhotoUri] = useState<string | null>(null);
   const [bankOrUpi, setBankOrUpi] = useState('');
   const [accountHolder, setAccountHolder] = useState('');
+  const [drugLicenseNo, setDrugLicenseNo] = useState('');
+  const [pharmacistName, setPharmacistName] = useState('');
+  const [drugLicensePhotoUri, setDrugLicensePhotoUri] = useState<string | null>(null);
+
+  const hasMedicineCategory = categoryIncludesMedicine(selectedCategories);
 
   // UI state
   const [locating, setLocating] = useState(false);
@@ -65,7 +74,12 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
 
   // Step completions
   const isStep1Done = Boolean(ownerName.trim().length >= 2);
-  const isStep2Done = Boolean(shopName.trim().length >= 2 && address.trim().length >= 5);
+  const isMedicalComplianceDone =
+    !hasMedicineCategory ||
+    Boolean(drugLicenseNo.trim().length >= 3 && pharmacistName.trim().length >= 2);
+  const isStep2Done = Boolean(
+    shopName.trim().length >= 2 && address.trim().length >= 5 && isMedicalComplianceDone
+  );
   const isStep3Done = Boolean(shopPhotoUri);
   const isStep4Done = Boolean(bankOrUpi.trim().length >= 4 && bankOrUpi.includes('@'));
 
@@ -188,6 +202,13 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         shopPhotoUrls: shopPhotoUri ? [shopPhotoUri] : [],
         bankOrUpi: bankOrUpi.trim(),
         authUserId,
+        ...(hasMedicineCategory
+          ? {
+              drugLicenseNo: drugLicenseNo.trim(),
+              pharmacistName: pharmacistName.trim(),
+              drugLicensePhoto: drugLicensePhotoUri || undefined,
+            }
+          : {}),
       };
 
       const res = await dusmintApi.submitVendorOnboarding(payload);
@@ -204,6 +225,14 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         lng: payload.lng,
         shop_photo_urls: payload.shopPhotoUrls,
         is_open: true,
+        ...(hasMedicineCategory
+          ? {
+              drug_license_no: payload.drugLicenseNo,
+              pharmacist_name: payload.pharmacistName,
+              drug_license_photo_url: drugLicensePhotoUri || undefined,
+              is_drug_license_verified: false,
+            }
+          : {}),
       };
       useVendorAuthStore.getState().setActiveVendor(savedVendorData);
       if (shopPhotoUri) {
@@ -238,6 +267,14 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         category,
         shop_photo_urls: shopPhotoUri ? [shopPhotoUri] : [],
         is_open: true,
+        ...(hasMedicineCategory
+          ? {
+              drug_license_no: drugLicenseNo.trim(),
+              pharmacist_name: pharmacistName.trim(),
+              drug_license_photo_url: drugLicensePhotoUri || undefined,
+              is_drug_license_verified: false,
+            }
+          : {}),
       };
       useVendorAuthStore.getState().setActiveVendor(fallbackVendor as any);
       if (shopPhotoUri) {
@@ -439,11 +476,17 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
                     isSelected && styles.categoryDropdownItemSelected,
                   ]}
                   onPress={() => {
-                    setSelectedCategories((prev) =>
-                      prev.includes(item.id)
+                    setSelectedCategories((prev) => {
+                      const next = prev.includes(item.id)
                         ? prev.filter((c) => c !== item.id)
-                        : [...prev, item.id]
-                    );
+                        : [...prev, item.id];
+                      if (item.id === 'medicine' && !next.includes('medicine')) {
+                        setDrugLicenseNo('');
+                        setPharmacistName('');
+                        setDrugLicensePhotoUri(null);
+                      }
+                      return next;
+                    });
                   }}
                   activeOpacity={0.75}
                 >
@@ -466,6 +509,18 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
           </View>
         )}
       </View>
+
+      {/* Conditional Medical Store Verification (rendered ONLY when Medical Store is selected) */}
+      {hasMedicineCategory && (
+        <MedicalComplianceFields
+          drugLicenseNo={drugLicenseNo}
+          onChangeDrugLicenseNo={setDrugLicenseNo}
+          pharmacistName={pharmacistName}
+          onChangePharmacistName={setPharmacistName}
+          drugLicensePhotoUri={drugLicensePhotoUri}
+          onChangeDrugLicensePhotoUri={setDrugLicensePhotoUri}
+        />
+      )}
 
       {/* Address with prominent Fetch Button and locked/auto-filled display */}
       <View style={styles.fieldBox}>
@@ -670,7 +725,11 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       id: 2,
       title: 'Shop & Location',
       sub: isStep2Done
-        ? `${shopName} • ${address.slice(0, 24)}...`
+        ? hasMedicineCategory
+          ? `${shopName} • DL: ${drugLicenseNo.trim()}`
+          : `${shopName} • ${address.slice(0, 24)}...`
+        : hasMedicineCategory
+        ? 'Shop details, Drug License & address'
         : 'Shop name & pickup address',
       icon: 'storefront-outline',
       isDone: isStep2Done,

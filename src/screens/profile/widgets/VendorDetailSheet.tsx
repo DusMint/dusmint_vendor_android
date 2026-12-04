@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { VendorProfileInfo } from '../../../api-client/types';
 import { useVendorAuthStore } from '../../../state/useVendorAuthStore';
+import { categoryIncludesMedicine } from '../../../components/MedicalComplianceFields';
 
 interface Props {
   visible: boolean;
@@ -171,6 +172,42 @@ export const VendorDetailSheet: React.FC<Props> = ({
                   {vendor?.is_open ? '● Online & Accepting Orders' : '● Closed'}
                 </Text>
               </View>
+              {categoryIncludesMedicine(vendor?.category) ? (
+                <>
+                  <View style={styles.divider} />
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Drug License No.</Text>
+                    <Text style={styles.infoValue}>
+                      {vendor?.drug_license_no || 'Not submitted'}
+                    </Text>
+                  </View>
+                  <View style={styles.divider} />
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Pharmacist</Text>
+                    <Text style={styles.infoValue}>
+                      {vendor?.pharmacist_name || 'Not submitted'}
+                    </Text>
+                  </View>
+                  <View style={styles.divider} />
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Pharmacy Status</Text>
+                    <Text
+                      style={[
+                        styles.infoValue,
+                        {
+                          color: vendor?.is_drug_license_verified
+                            ? '#047A36'
+                            : '#B45309',
+                        },
+                      ]}
+                    >
+                      {vendor?.is_drug_license_verified
+                        ? 'Verified • Rx Coming Soon'
+                        : 'Pending Verification • Rx Coming Soon'}
+                    </Text>
+                  </View>
+                </>
+              ) : null}
               {photoUrl ? (
                 <>
                   <View style={styles.divider} />

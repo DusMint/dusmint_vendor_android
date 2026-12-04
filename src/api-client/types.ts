@@ -55,9 +55,12 @@ export interface VendorShop {
   clusterId: string;
   shopName: string;
   ownerName: string;
-  category: 'vegetables' | 'fruits' | 'dairy' | 'meat' | 'staples';
+  category: 'vegetables' | 'fruits' | 'dairy' | 'meat' | 'staples' | 'medicine';
   addressText: string;
   fssaiLicenseNo?: string;
+  drugLicenseNo?: string;
+  pharmacistName?: string;
+  isDrugLicenseVerified?: boolean;
   score: number;
   isOpen: boolean;
   bannerPhotoUrl?: string;
@@ -174,6 +177,11 @@ export interface VendorProfileInfo {
   status?: string;
   cluster_name?: string;
   cluster_city?: string;
+  drug_license_no?: string | null;
+  drug_license_photo_url?: string | null;
+  pharmacist_name?: string | null;
+  is_drug_license_verified?: boolean;
+  rx_enabled?: boolean;
 }
 
 export interface VendorOrderItem {

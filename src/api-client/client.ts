@@ -91,6 +91,9 @@ export class DusmintApiClient {
     shopPhotoUrls?: string[];
     bankOrUpi: string;
     authUserId?: string;
+    drugLicenseNo?: string;
+    pharmacistName?: string;
+    drugLicensePhoto?: string;
   }): Promise<{ success: boolean; message: string; vendor: any }> {
     const res = await this.client.post('/vendor/onboarding', data);
     return res.data;
@@ -283,6 +286,9 @@ export class DusmintApiClient {
       category?: string;
       address?: string;
       shopPhotoUrls?: string[];
+      drugLicenseNo?: string;
+      pharmacistName?: string;
+      drugLicensePhoto?: string;
     }
   ): Promise<{ success: boolean; vendor: any }> {
     let backendError: any = null;
@@ -300,7 +306,8 @@ export class DusmintApiClient {
     }
 
     const hasInlineOrLocalPhoto = Boolean(
-      payload.shopPhotoUrls?.some((u) => u.startsWith('data:') || u.startsWith('file:'))
+      payload.shopPhotoUrls?.some((u) => u.startsWith('data:') || u.startsWith('file:')) ||
+      (payload.drugLicensePhoto && (payload.drugLicensePhoto.startsWith('data:') || payload.drugLicensePhoto.startsWith('file:')))
     );
     if (hasInlineOrLocalPhoto) {
       throw new Error(
@@ -319,6 +326,8 @@ export class DusmintApiClient {
       if (payload.category) dbPayload.category = payload.category;
       if (payload.address) dbPayload.address = payload.address;
       if (payload.shopPhotoUrls) dbPayload.shop_photo_urls = payload.shopPhotoUrls;
+      if (payload.drugLicenseNo !== undefined) dbPayload.drug_license_no = payload.drugLicenseNo || null;
+      if (payload.pharmacistName !== undefined) dbPayload.pharmacist_name = payload.pharmacistName || null;
 
       const patchRes = await axios.patch(
         `${SUPABASE_REST_URL}/vendors?id=eq.${vendorId}`,
