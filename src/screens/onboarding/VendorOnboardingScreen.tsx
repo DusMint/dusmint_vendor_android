@@ -29,7 +29,7 @@ import {
 let ImagePicker: any = null;
 try {
   ImagePicker = require('expo-image-picker');
-} catch {}
+} catch { }
 
 interface VendorOnboardingProps {
   route: any;
@@ -204,10 +204,10 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         authUserId,
         ...(hasMedicineCategory
           ? {
-              drugLicenseNo: drugLicenseNo.trim(),
-              pharmacistName: pharmacistName.trim(),
-              drugLicensePhoto: drugLicensePhotoUri || undefined,
-            }
+            drugLicenseNo: drugLicenseNo.trim(),
+            pharmacistName: pharmacistName.trim(),
+            drugLicensePhoto: drugLicensePhotoUri || undefined,
+          }
           : {}),
       };
 
@@ -227,11 +227,11 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         is_open: true,
         ...(hasMedicineCategory
           ? {
-              drug_license_no: payload.drugLicenseNo,
-              pharmacist_name: payload.pharmacistName,
-              drug_license_photo_url: drugLicensePhotoUri || undefined,
-              is_drug_license_verified: false,
-            }
+            drug_license_no: payload.drugLicenseNo,
+            pharmacist_name: payload.pharmacistName,
+            drug_license_photo_url: drugLicensePhotoUri || undefined,
+            is_drug_license_verified: false,
+          }
           : {}),
       };
       useVendorAuthStore.getState().setActiveVendor(savedVendorData);
@@ -269,11 +269,11 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         is_open: true,
         ...(hasMedicineCategory
           ? {
-              drug_license_no: drugLicenseNo.trim(),
-              pharmacist_name: pharmacistName.trim(),
-              drug_license_photo_url: drugLicensePhotoUri || undefined,
-              is_drug_license_verified: false,
-            }
+            drug_license_no: drugLicenseNo.trim(),
+            pharmacist_name: pharmacistName.trim(),
+            drug_license_photo_url: drugLicensePhotoUri || undefined,
+            is_drug_license_verified: false,
+          }
           : {}),
       };
       useVendorAuthStore.getState().setActiveVendor(fallbackVendor as any);
@@ -435,18 +435,18 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
           >
             {selectedCategories.length > 0
               ? selectedCategories
-                  .map((id) => {
-                    const map: Record<string, string> = {
-                      vegetables_fruits: 'Vegetable & Fruit Store',
-                      meat: 'Meat Shop',
-                      dairy: 'Dairy Store',
-                      general_store: 'General Store',
-                      restaurant: 'Restaurant',
-                      medicine: 'Medical Store',
-                    };
-                    return map[id] || id;
-                  })
-                  .join(', ')
+                .map((id) => {
+                  const map: Record<string, string> = {
+                    vegetables_fruits: 'Vegetable & Fruit Store',
+                    meat: 'Meat Shop',
+                    dairy: 'Dairy Store',
+                    general_store: 'General Store',
+                    restaurant: 'Restaurant',
+                    medicine: 'Medical Store',
+                  };
+                  return map[id] || id;
+                })
+                .join(', ')
               : 'Select a category from menu'}
           </Text>
           <Ionicons
@@ -729,8 +729,8 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
           ? `${shopName} • DL: ${drugLicenseNo.trim()}`
           : `${shopName} • ${address.slice(0, 24)}...`
         : hasMedicineCategory
-        ? 'Shop details, Drug License & address'
-        : 'Shop name & pickup address',
+          ? 'Shop details, Drug License & address'
+          : 'Shop name & pickup address',
       icon: 'storefront-outline',
       isDone: isStep2Done,
     },
