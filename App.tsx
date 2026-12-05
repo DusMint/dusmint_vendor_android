@@ -7,10 +7,8 @@ import {
   TouchableOpacity,
   Text,
   TextInput,
-  Image,
   Modal,
   Vibration,
-  useWindowDimensions,
 } from 'react-native';
 
 // Enforce PlusJakartaSans-Regular as global default font & disable OS font scaling so every Android phone renders identically
@@ -48,6 +46,7 @@ import { VendorStockScreen } from './src/screens/stock/VendorStockScreen';
 import { VendorEarningsScreen } from './src/screens/earnings/VendorEarningsScreen';
 import { VendorProfileScreen } from './src/screens/profile/VendorProfileScreen';
 import { LanguageSelectScreen } from './src/screens/language/LanguageSelectScreen';
+import { VendorSplashScreen } from './src/screens/onboarding/VendorSplashScreen';
 import { VendorLoginScreen } from './src/screens/auth/VendorLoginScreen';
 import { VendorOtpScreen } from './src/screens/auth/VendorOtpScreen';
 import { VendorOnboardingScreen } from './src/screens/onboarding/VendorOnboardingScreen';
@@ -347,73 +346,28 @@ export default function App() {
     'NotoSans-Bold': require('./assets/font/PlusJakartaSans-SemiBold.ttf'),
   });
 
-  const selectedLanguage = useVendorAuthStore((s) => s.selectedLanguage);
-  const isAuthenticated = useVendorAuthStore((s) => s.isAuthenticated);
-  const hasActiveVendor = useVendorAuthStore((s) => s.hasActiveVendor);
-  const isHydrated = useVendorAuthStore((s) => s.isHydrated);
   const accountAlert = useVendorAuthStore((s) => s.accountAlert);
   const logout = useVendorAuthStore((s) => s.logout);
-  const { width: screenWidth } = useWindowDimensions();
-  const logoWidth = Math.min(280, Math.max(200, screenWidth * 0.6));
-
-  const [showSplash, setShowSplash] = useState(true);
-  const splashFade = useRef(new Animated.Value(0)).current;
-  const splashExitOpacity = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    Animated.timing(splashFade, {
-      toValue: 1,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
-  }, [splashFade]);
-
-  useEffect(() => {
-    if (fontsLoaded && isHydrated) {
-      const timer = setTimeout(() => {
-        Animated.timing(splashExitOpacity, {
-          toValue: 0,
-          duration: 250,
-          useNativeDriver: true,
-        }).start(() => setShowSplash(false));
-      }, 1100);
-      return () => clearTimeout(timer);
-    }
-  }, [fontsLoaded, isHydrated, splashExitOpacity]);
 
   useEffect(() => {
     const cleanup = initVendorNetworkMonitoring();
     return () => cleanup?.();
   }, []);
 
-  if (!fontsLoaded || !isHydrated) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF' }}>
-        <StatusBar style="dark" />
-        <Animated.View style={{ opacity: splashFade }}>
-          <Image
-            source={require('./assets/vendor_logo_new.png')}
-            style={{ width: logoWidth, height: logoWidth }}
-            resizeMode="contain"
-          />
-        </Animated.View>
-      </View>
-    );
+  if (!fontsLoaded) {
+    return null;
   }
-
-  const initialRouteName = !selectedLanguage
-    ? 'LanguageSelect'
-    : !isAuthenticated
-    ? 'VendorLogin'
-    : !hasActiveVendor
-    ? 'VendorOnboarding'
-    : 'Tabs';
 
   return (
     <SafeAreaProvider>
       <NavigationContainer ref={navigationRef}>
         <StatusBar style="dark" />
-        <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false }}>
+        <Stack.Navigator initialRouteName="VendorSplash" screenOptions={{ headerShown: false }}>
+          <Stack.Screen
+            name="VendorSplash"
+            component={VendorSplashScreen}
+            options={{ animation: 'fade', animationDuration: 250, gestureEnabled: false }}
+          />
           <Stack.Screen name="LanguageSelect" component={LanguageSelectScreen} />
           <Stack.Screen name="VendorLogin" component={VendorLoginScreen} />
           <Stack.Screen name="VendorOtp" component={VendorOtpScreen} />
@@ -465,31 +419,6 @@ export default function App() {
             </View>
           </View>
         </Modal>
-
-        {showSplash && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFillObject,
-              {
-                backgroundColor: '#FFFFFF',
-                justifyContent: 'center',
-                alignItems: 'center',
-                zIndex: 999999,
-                elevation: 99,
-                opacity: splashExitOpacity,
-              },
-            ]}
-          >
-            <Animated.View style={{ opacity: splashFade }}>
-              <Image
-                source={require('./assets/vendor_logo_new.png')}
-                style={{ width: logoWidth, height: logoWidth }}
-                resizeMode="contain"
-              />
-            </Animated.View>
-          </Animated.View>
-        )}
       </NavigationContainer>
     </SafeAreaProvider>
   );
