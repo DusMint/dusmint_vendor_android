@@ -204,6 +204,9 @@ export interface VendorOrderPart {
   createdAt?: string;
   driverName?: string | null;
   riderName?: string | null;
+  riderPhone?: string | null;
+  customerPhone?: string | null;
+  customerDistrict?: string | null;
   items: VendorOrderItem[];
 }
 

@@ -271,6 +271,28 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     fetchOrders();
   };
 
+  const handleAcceptOrder = async (order: VendorOrderPart) => {
+    try {
+      await dusmintApi.acceptVendorOrder(order.partId, (activeVendor?.id || selectedVendorId) || undefined);
+      setOrders((prev) =>
+        prev.map((o) => (o.partId === order.partId ? { ...o, status: 'accepted' } : o))
+      );
+      fetchOrders(true);
+    } catch (err: any) {
+      Alert.alert('Accept Failed', err?.message || 'Could not accept order');
+    }
+  };
+
+  const handleRejectOrder = async (order: VendorOrderPart) => {
+    try {
+      await dusmintApi.rejectVendorOrder(order.partId, 'Out of stock', (activeVendor?.id || selectedVendorId) || undefined);
+      setOrders((prev) => prev.filter((o) => o.partId !== order.partId));
+      fetchOrders(true);
+    } catch (err: any) {
+      Alert.alert('Reject Failed', err?.message || 'Could not reject order');
+    }
+  };
+
   const selectedVendor = vendors.find((v) => v.id === selectedVendorId) || vendors[0];
 
   const switchAnim = useRef(new Animated.Value(isStoreOpen ? 1 : 0)).current;
@@ -576,10 +598,22 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                       </Text>
                     </View>
                     <View style={styles.driverMetaRow}>
-                      <Ionicons name="person-outline" size={12} color="#475569" style={{ marginRight: 4 }} />
-                      <Text style={styles.slotText} numberOfLines={1}>
-                        {order.driverName || order.riderName || 'Assigning Partner'}
-                      </Text>
+                      {order.status === 'picked_up' || order.status === 'delivered' ? (
+                        <>
+                          <Ionicons name="bicycle-outline" size={12} color="#047A36" style={{ marginRight: 4 }} />
+                          <Text style={styles.slotText} numberOfLines={1}>
+                            {order.driverName || order.riderName || 'Riksho Buddy'}
+                            {order.riderPhone ? ` · ${order.riderPhone}` : ''}
+                          </Text>
+                        </>
+                      ) : (
+                        <>
+                          <Ionicons name="call-outline" size={12} color="#475569" style={{ marginRight: 4 }} />
+                          <Text style={styles.slotText} numberOfLines={1}>
+                            {[order.customerPhone, order.customerDistrict].filter(Boolean).join(' · ') || 'Customer'}
+                          </Text>
+                        </>
+                      )}
                     </View>
                   </View>
                 </View>
@@ -614,7 +648,29 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
               </View>
 
               {/* Action Button Row */}
-              {isPending && (
+              {order.status === 'pending' && (
+                <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    style={styles.missingItemBtn}
+                    activeOpacity={0.7}
+                    onPress={() => handleRejectOrder(order)}
+                  >
+                    <Ionicons name="close-circle-outline" size={15} color="#DC2626" style={{ marginRight: 4 }} />
+                    <Text style={styles.missingItemBtnText}>Reject</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.primaryPackBtn}
+                    activeOpacity={0.85}
+                    onPress={() => handleAcceptOrder(order)}
+                  >
+                    <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Text style={styles.primaryPackBtnText}>Accept Order ({order.items.length})</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {order.status === 'accepted' && (
                 <View style={styles.actionRow}>
                   <TouchableOpacity
                     style={styles.missingItemBtn}

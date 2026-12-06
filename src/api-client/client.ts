@@ -362,6 +362,16 @@ export class DusmintApiClient {
     return res.data;
   }
 
+  async acceptVendorOrder(partId: string, vendorId?: string): Promise<{ success: boolean; allAccepted?: boolean; rideId?: string | null }> {
+    const res = await this.client.post(`/vendor/orders/${partId}/accept`, { vendorId });
+    return res.data;
+  }
+
+  async rejectVendorOrder(partId: string, reason?: string, vendorId?: string): Promise<{ success: boolean }> {
+    const res = await this.client.post(`/vendor/orders/${partId}/reject`, { vendorId, reason });
+    return res.data;
+  }
+
   async packOrderPart(
     partId: string,
     payload: { sealQr: string; packedWeightGrams?: number }
