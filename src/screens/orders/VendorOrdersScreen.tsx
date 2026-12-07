@@ -21,6 +21,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { dusmintApi } from '../../api-client/client';
 import { VendorOrderPart } from '../../api-client/types';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
+import { subscribeVendorOrders } from '../../services/realtimeOrders';
+import { addNewOrderPushListener } from '../../services/pushNotifications';
 
 // Format real-time date and time without seconds (e.g. "Mon 23 Nov, 6:54 pm")
 const formatCurrentDateTime = (date: Date): string => {
@@ -218,6 +220,67 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     }, 8000);
     return () => clearInterval(interval);
   }, [fetchOrders]);
+
+  // Real-time WebSocket (`vendor:{vendorId}`) + FCM foreground listener -> instant To Pack updates
+  useEffect(() => {
+    const targetVendorId = activeVendor?.id || selectedVendorId;
+    if (!targetVendorId) return;
+
+    const unsubscribeWs = subscribeVendorOrders(
+      targetVendorId,
+      (evt) => {
+        if (evt.event === 'new_order' && evt.payload?.partId) {
+          const p = evt.payload;
+          const subtotalPaise =
+            typeof p.subtotalPaise === 'number'
+              ? p.subtotalPaise
+              : Math.round(Number(p.subtotal || 0) * 100);
+          const incomingOrder: VendorOrderPart = {
+            partId: p.partId,
+            orderId: p.orderId,
+            orderCode: p.orderCode || p.orderNumber || '#DM-ORDER',
+            status: 'pending',
+            slotTime: p.slotTime || '',
+            subtotalPaise,
+            commissionPct: p.commissionPct,
+            netPayoutPaise: p.netPayoutPaise,
+            createdAt: p.createdAt || new Date().toISOString(),
+            items: Array.isArray(p.items) ? p.items : [],
+          };
+
+          setOrders((prev) => {
+            if (prev.some((o) => o.partId === incomingOrder.partId)) {
+              return prev;
+            }
+            const next = [incomingOrder, ...prev];
+            const pendingCount = next.filter(
+              (o) => o.status === 'pending' || o.status === 'accepted' || o.status === 'packing'
+            ).length;
+            useVendorAuthStore.getState().setPendingOrdersCount(pendingCount);
+            previousOrderCountRef.current = pendingCount;
+            return next;
+          });
+
+          try {
+            Vibration.vibrate([0, 500, 200, 500]);
+          } catch {}
+        }
+        fetchOrders();
+      },
+      () => {
+        fetchOrders();
+      }
+    );
+
+    const unsubscribePush = addNewOrderPushListener(() => {
+      fetchOrders();
+    });
+
+    return () => {
+      unsubscribeWs();
+      unsubscribePush();
+    };
+  }, [activeVendor?.id, selectedVendorId, fetchOrders]);
 
   const onRefresh = () => {
     setRefreshing(true);

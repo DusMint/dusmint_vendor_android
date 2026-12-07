@@ -23,6 +23,8 @@
       }
     },
     "plugins": [
+      "@react-native-firebase/app",
+      "expo-notifications",
       [
         "expo-image-picker",
         {

@@ -54,6 +54,15 @@ import { VendorVoiceModal } from './src/screens/voice/VendorVoiceModal';
 import { useVendorAuthStore } from './src/state/useVendorAuthStore';
 import { initVendorNetworkMonitoring } from './src/state/useVendorNetworkStore';
 import { OfflineTopBanner } from './src/ui/components/OfflineTopBanner';
+import {
+  registerVendorBackgroundMessageHandler,
+  registerVendorPushToken,
+  attachVendorPushListeners,
+  emitNewOrderPushSignal,
+} from './src/services/pushNotifications';
+import { subscribeVendorOrders } from './src/services/realtimeOrders';
+
+registerVendorBackgroundMessageHandler();
 
 // Suppress dev-mode LogBox banners to prevent bottom navigation occlusion
 LogBox.ignoreAllLogs(true);
@@ -348,11 +357,46 @@ export default function App() {
 
   const accountAlert = useVendorAuthStore((s) => s.accountAlert);
   const logout = useVendorAuthStore((s) => s.logout);
+  const authToken = useVendorAuthStore((s) => s.token);
+  const isAuthenticated = useVendorAuthStore((s) => s.isAuthenticated);
+  const activeVendorId = useVendorAuthStore((s) => s.activeVendor?.id);
 
   useEffect(() => {
     const cleanup = initVendorNetworkMonitoring();
     return () => cleanup?.();
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !authToken) return;
+    registerVendorPushToken(authToken);
+    const cleanupPush = attachVendorPushListeners(() => {
+      if (navigationRef.isReady()) {
+        try {
+          navigationRef.navigate('Tabs', { screen: 'VendorOrders' });
+        } catch {}
+      }
+    });
+    return () => cleanupPush();
+  }, [isAuthenticated, authToken]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !activeVendorId) return;
+    const unsubOrdersWs = subscribeVendorOrders(activeVendorId, (evt) => {
+      if (evt.event === 'new_order') {
+        try {
+          Vibration.vibrate([0, 500, 200, 500]);
+        } catch {}
+        const store = useVendorAuthStore.getState();
+        store.setPendingOrdersCount((store.pendingOrdersCount || 0) + 1);
+        emitNewOrderPushSignal({
+          type: 'dusmint_new_order',
+          partId: evt.payload?.partId || '',
+          orderNumber: evt.payload?.orderNumber || '',
+        });
+      }
+    });
+    return () => unsubOrdersWs();
+  }, [isAuthenticated, activeVendorId]);
 
   if (!fontsLoaded) {
     return null;
