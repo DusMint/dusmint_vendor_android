@@ -12,12 +12,14 @@ import {
   StatusBar,
   Modal,
   Platform,
+  Linking,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { dusmintApi } from '../../api-client/client';
-import { VendorOrderPart, VendorProfileInfo } from '../../api-client/types';
+import { VendorOrderPart } from '../../api-client/types';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 
 // Format real-time date and time without seconds (e.g. "Mon 23 Nov, 6:54 pm")
@@ -36,10 +38,10 @@ const formatCurrentDateTime = (date: Date): string => {
   return `${dayName} ${dayNum} ${monthName}, ${hours}:${minuteStr} ${ampm}`;
 };
 
-// Format order placed time (e.g. "10:42 am")
-const formatOrderPlacedTime = (createdAt?: string, fallbackSlot?: string): string => {
-  if (createdAt) {
-    const parsed = new Date(createdAt);
+// Format order placed/updated time (e.g. "10:42 am")
+const formatOrderTime = (iso?: string, fallbackSlot?: string): string => {
+  if (iso) {
+    const parsed = new Date(iso);
     if (!Number.isNaN(parsed.getTime())) {
       let hours = parsed.getHours();
       const minutes = parsed.getMinutes();
@@ -56,99 +58,29 @@ const formatOrderPlacedTime = (createdAt?: string, fallbackSlot?: string): strin
   return 'Just now';
 };
 
-// Realistic Rich Fallback Vendors for Gupta Traders
-const FALLBACK_VENDORS: VendorProfileInfo[] = [
-  {
-    id: 'vendor-1',
-    name: 'Gupta Traders',
-    owner_name: 'Ramesh Gupta',
-    category: 'Vegetables & Fruits',
-    cluster_name: 'Vijay Nagar',
-    is_open: true,
-  },
-];
+const formatDisplayOrderCode = (code?: string): string => {
+  if (!code) return '#DM-ORDER';
+  return code.startsWith('#') ? code : `#${code}`;
+};
 
-// Realistic Rich Fallback Orders tailored for Tier 3/4 Shopkeeper
-const FALLBACK_ORDERS: VendorOrderPart[] = [
-  {
-    partId: 'ord-part-101',
-    orderId: 'ord-101',
-    orderCode: '#DM-8821',
-    status: 'pending',
-    slotTime: 'Morning Slot • 08:30 AM',
-    subtotalPaise: 46500,
-    items: [
-      { id: 'item-1', name: 'Fresh Desi Tomato', unit: '2 kg', quantity: 1, pricePaise: 7000 },
-      { id: 'item-2', name: 'Indore Jyoti Potato', unit: '1 kg', quantity: 1, pricePaise: 2500 },
-      { id: 'item-3', name: 'Fresh Chicken Curry Cut', unit: '500 g', quantity: 1, pricePaise: 13000 },
-    ],
-  },
-  {
-    partId: 'ord-part-102',
-    orderId: 'ord-102',
-    orderCode: '#DM-8825',
-    status: 'pending',
-    slotTime: 'Morning Slot • 09:00 AM',
-    subtotalPaise: 28000,
-    items: [
-      { id: 'item-4', name: 'Nashik Red Onion', unit: '2 kg', quantity: 1, pricePaise: 8000 },
-      { id: 'item-5', name: 'Farm Fresh White Eggs', unit: '6 pcs', quantity: 1, pricePaise: 4800 },
-      { id: 'item-6', name: 'Green Chillies', unit: '250 g', quantity: 1, pricePaise: 2000 },
-    ],
-  },
-  {
-    partId: 'ord-part-103',
-    orderId: 'ord-103',
-    orderCode: '#DM-8819',
-    status: 'packing',
-    slotTime: 'Morning Slot • 08:15 AM',
-    subtotalPaise: 34000,
-    items: [
-      { id: 'item-7', name: 'Farm Fresh White Eggs', unit: '12 pcs', quantity: 1, pricePaise: 9600 },
-      { id: 'item-8', name: 'Fresh Desi Tomato', unit: '1 kg', quantity: 1, pricePaise: 3500 },
-    ],
-  },
-  {
-    partId: 'ord-part-104',
-    orderId: 'ord-104',
-    orderCode: '#DM-8812',
-    status: 'ready',
-    sealQr: 'DST-44910-INDR',
-    slotTime: 'Morning Slot • 08:00 AM',
-    subtotalPaise: 52000,
-    items: [
-      { id: 'item-9', name: 'Fresh Chicken Curry Cut', unit: '1 kg', quantity: 1, pricePaise: 26000 },
-      { id: 'item-10', name: 'Indore Jyoti Potato', unit: '2 kg', quantity: 1, pricePaise: 5000 },
-    ],
-  },
-  {
-    partId: 'ord-part-105',
-    orderId: 'ord-105',
-    orderCode: '#DM-8809',
-    status: 'delivered',
-    slotTime: 'Morning Slot • 07:30 AM',
-    subtotalPaise: 39000,
-    items: [
-      { id: 'item-11', name: 'Nashik Red Onion', unit: '3 kg', quantity: 1, pricePaise: 12000 },
-      { id: 'item-12', name: 'Fresh Desi Tomato', unit: '1 kg', quantity: 1, pricePaise: 3500 },
-    ],
-  },
-  {
-    partId: 'ord-part-106',
-    orderId: 'ord-106',
-    orderCode: '#DM-8802',
-    status: 'delivered',
-    slotTime: 'Morning Slot • 07:00 AM',
-    subtotalPaise: 44000,
-    items: [
-      { id: 'item-13', name: 'Fresh Chicken Curry Cut', unit: '1 kg', quantity: 1, pricePaise: 26000 },
-      { id: 'item-14', name: 'Farm Fresh White Eggs', unit: '6 pcs', quantity: 1, pricePaise: 4800 },
-    ],
-  },
-];
+const formatPackWeight = (grams?: number | null): string | null => {
+  if (!grams || grams <= 0) return null;
+  return grams >= 1000 ? `${(grams / 1000).toFixed(2)} kg` : `${grams} g`;
+};
 
-export const isDemoTestVendor = (phone?: string | null): boolean =>
-  Boolean(phone && phone.replace(/\D/g, '').endsWith('9876543210'));
+const isTodayIst = (iso?: string | null): boolean => {
+  if (!iso) return false;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return false;
+  const istOffsetMs = 5.5 * 60 * 60 * 1000;
+  const orderIst = new Date(parsed.getTime() + istOffsetMs);
+  const nowIst = new Date(Date.now() + istOffsetMs);
+  return (
+    orderIst.getUTCFullYear() === nowIst.getUTCFullYear() &&
+    orderIst.getUTCMonth() === nowIst.getUTCMonth() &&
+    orderIst.getUTCDate() === nowIst.getUTCDate()
+  );
+};
 
 export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
@@ -159,18 +91,15 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
   const breakUntil = useVendorAuthStore((s) => s.breakUntil);
   const setStoreBreak = useVendorAuthStore((s) => s.setStoreBreak);
 
-  const isDemoVendor = isDemoTestVendor(user?.phone || activeVendor?.owner_phone);
-
   const [activeTab, setActiveTab] = useState<'to_pack' | 'ready' | 'delivered'>('to_pack');
-  const [vendors, setVendors] = useState<VendorProfileInfo[]>(
-    activeVendor ? [activeVendor] : isDemoVendor ? FALLBACK_VENDORS : []
-  );
-  const [selectedVendorId, setSelectedVendorId] = useState<string>(
-    activeVendor?.id || (isDemoVendor ? 'vendor-1' : '')
-  );
-  const [orders, setOrders] = useState<VendorOrderPart[]>(isDemoVendor ? FALLBACK_ORDERS : []);
+  const [selectedVendorId, setSelectedVendorId] = useState<string>(activeVendor?.id || '');
+  const [orders, setOrders] = useState<VendorOrderPart[]>([]);
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [todayIncome, setTodayIncome] = useState<number>(isDemoVendor ? 1240 : 0);
+  const [todayIncome, setTodayIncome] = useState<number>(0);
+  const [todayOrdersCountMetric, setTodayOrdersCountMetric] = useState<number>(0);
+  const [todayDeliveredCountMetric, setTodayDeliveredCountMetric] = useState<number>(0);
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
   const [showBreakModal, setShowBreakModal] = useState<boolean>(false);
   const [currentDateTime, setCurrentDateTime] = useState<string>(() => formatCurrentDateTime(new Date()));
   const previousOrderCountRef = useRef<number>(0);
@@ -195,7 +124,6 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
   // 1. Bind strictly to the logged-in user's own shop (never another vendor's shop)
   useEffect(() => {
     if (activeVendor?.id) {
-      setVendors([activeVendor]);
       setSelectedVendorId(activeVendor.id);
       return;
     }
@@ -207,61 +135,86 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
       .then((profile) => {
         if (profile) {
           useVendorAuthStore.getState().setActiveVendor(profile);
-          setVendors([profile]);
           setSelectedVendorId(profile.id);
         }
       })
       .catch(() => {});
   }, [activeVendor, user?.phone]);
 
-  // 2. Fetch vendor orders & sync earnings
-  const fetchOrders = useCallback(async (isPolling = false) => {
+  // 2. Fetch vendor orders & sync real earnings
+  const fetchOrders = useCallback(async () => {
     try {
       const targetVendorId = activeVendor?.id || selectedVendorId;
-      if (!targetVendorId && !isDemoVendor) {
+      if (!targetVendorId) {
         setOrders([]);
         setTodayIncome(0);
+        setTodayOrdersCountMetric(0);
+        setTodayDeliveredCountMetric(0);
         useVendorAuthStore.getState().setPendingOrdersCount(0);
         return;
       }
 
       const [data, earnings] = await Promise.all([
-        dusmintApi.getVendorOrders(targetVendorId || undefined),
-        targetVendorId ? dusmintApi.getVendorEarnings(targetVendorId).catch(() => null) : Promise.resolve(null),
+        dusmintApi.getVendorOrders(targetVendorId),
+        dusmintApi.getVendorEarnings(targetVendorId).catch(() => null),
       ]);
 
-      if (earnings && typeof earnings.todaySalesPaise === 'number' && earnings.todaySalesPaise > 0) {
-        setTodayIncome(Math.round(earnings.todaySalesPaise / 100));
-      } else {
-        setTodayIncome(isDemoVendor ? 1240 : 0);
+      const orderList = Array.isArray(data) ? data : [];
+      setOrders(orderList);
+
+      // Alert on new incoming orders needing action
+      const pendingCount = orderList.filter((o) =>
+        o.status === 'pending' || o.status === 'accepted' || o.status === 'packing'
+      ).length;
+      useVendorAuthStore.getState().setPendingOrdersCount(pendingCount);
+      if (previousOrderCountRef.current > 0 && pendingCount > previousOrderCountRef.current) {
+        Vibration.vibrate([0, 500, 200, 500]);
+        Alert.alert('New Order Received', 'A customer order has arrived. Please pack the items.');
       }
+      previousOrderCountRef.current = pendingCount;
 
-      if (data && data.length > 0) {
-        setOrders(data);
-
-        // Alert on new incoming orders needing packing
-        const pendingCount = data.filter((o) => o.status === 'pending' || o.status === 'packing').length;
-        useVendorAuthStore.getState().setPendingOrdersCount(pendingCount);
-        if (previousOrderCountRef.current > 0 && pendingCount > previousOrderCountRef.current) {
-          Vibration.vibrate([0, 500, 200, 500]);
-          Alert.alert('New Order Received', 'A customer order has arrived. Please pack the items.');
-        }
-        previousOrderCountRef.current = pendingCount;
-      } else if (!isDemoVendor) {
-        setOrders([]);
-        useVendorAuthStore.getState().setPendingOrdersCount(0);
+      if (earnings) {
+        const netPaise =
+          typeof earnings.todayNetIncomePaise === 'number'
+            ? earnings.todayNetIncomePaise
+            : typeof earnings.netPayoutPendingPaise === 'number'
+            ? earnings.netPayoutPendingPaise
+            : 0;
+        setTodayIncome(Math.round(netPaise / 100));
+        setTodayOrdersCountMetric(
+          typeof earnings.todayOrdersCount === 'number'
+            ? earnings.todayOrdersCount
+            : orderList.filter((o) => isTodayIst(o.createdAt)).length
+        );
+        setTodayDeliveredCountMetric(
+          typeof earnings.todayDeliveredCount === 'number'
+            ? earnings.todayDeliveredCount
+            : orderList.filter((o) => o.status === 'delivered' && isTodayIst(o.createdAt)).length
+        );
+      } else {
+        const todayList = orderList.filter((o) => isTodayIst(o.createdAt));
+        const todayNet = todayList
+          .filter((o) => ['ready', 'picked_up', 'delivered'].includes(o.status))
+          .reduce((sum, o) => {
+            const pct = o.commissionPct ?? 10;
+            const net = o.netPayoutPaise ?? Math.round(o.subtotalPaise * (1 - pct / 100));
+            return sum + net;
+          }, 0);
+        setTodayIncome(Math.round(todayNet / 100));
+        setTodayOrdersCountMetric(todayList.length);
+        setTodayDeliveredCountMetric(todayList.filter((o) => o.status === 'delivered').length);
       }
     } catch {
-      setTodayIncome(isDemoVendor ? 1240 : 0);
+      // Preserve last fetched state on transient network hiccup without injecting fake data
     } finally {
       setRefreshing(false);
     }
-  }, [activeVendor?.id, selectedVendorId, isDemoVendor]);
+  }, [activeVendor?.id, selectedVendorId]);
 
   useEffect(() => {
     fetchOrders();
     const interval = setInterval(() => {
-      fetchOrders(true);
+      fetchOrders();
     }, 8000);
     return () => clearInterval(interval);
   }, [fetchOrders]);
@@ -272,28 +225,50 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
   };
 
   const handleAcceptOrder = async (order: VendorOrderPart) => {
+    if (actionLoadingId) return;
+    setActionLoadingId(order.partId);
     try {
       await dusmintApi.acceptVendorOrder(order.partId, (activeVendor?.id || selectedVendorId) || undefined);
       setOrders((prev) =>
         prev.map((o) => (o.partId === order.partId ? { ...o, status: 'accepted' } : o))
       );
-      fetchOrders(true);
+      fetchOrders();
     } catch (err: any) {
       Alert.alert('Accept Failed', err?.message || 'Could not accept order');
+    } finally {
+      setActionLoadingId(null);
     }
   };
 
-  const handleRejectOrder = async (order: VendorOrderPart) => {
-    try {
-      await dusmintApi.rejectVendorOrder(order.partId, 'Out of stock', (activeVendor?.id || selectedVendorId) || undefined);
-      setOrders((prev) => prev.filter((o) => o.partId !== order.partId));
-      fetchOrders(true);
-    } catch (err: any) {
-      Alert.alert('Reject Failed', err?.message || 'Could not reject order');
-    }
-  };
+  const handleRejectOrder = (order: VendorOrderPart) => {
+    const displayCode = formatDisplayOrderCode(order.orderCode);
+    const submitReject = async (reason: string) => {
+      setActionLoadingId(order.partId);
+      try {
+        await dusmintApi.rejectVendorOrder(
+          order.partId,
+          reason,
+          (activeVendor?.id || selectedVendorId) || undefined
+        );
+        setOrders((prev) => prev.filter((o) => o.partId !== order.partId));
+        fetchOrders();
+      } catch (err: any) {
+        Alert.alert('Reject Failed', err?.message || 'Could not reject order');
+      } finally {
+        setActionLoadingId(null);
+      }
+    };
 
-  const selectedVendor = vendors.find((v) => v.id === selectedVendorId) || vendors[0];
+    Alert.alert(
+      `Reject ${displayCode}?`,
+      'Select a reason. Customer will be refunded or notified immediately.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Out of Stock', style: 'destructive', onPress: () => submitReject('Out of stock') },
+        { text: 'Store Busy / Closing', style: 'destructive', onPress: () => submitReject('Store closing soon') },
+      ]
+    );
+  };
 
   const switchAnim = useRef(new Animated.Value(isStoreOpen ? 1 : 0)).current;
 
@@ -305,7 +280,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     }).start();
   }, [isStoreOpen, switchAnim]);
 
-  // Store status toggle handler (Synchronized globally)
+  // Store status toggle handler (Synchronized globally with rollback on failure)
   const handleToggleStoreStatus = () => {
     const nextState = !isStoreOpen;
     setStoreOpen(nextState);
@@ -314,8 +289,9 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     } catch {}
     const targetId = activeVendor?.id || selectedVendorId;
     if (targetId) {
-      dusmintApi.toggleVendorStatus(targetId, nextState).catch((err) => {
-        console.warn('Backend toggle vendor status warning:', err);
+      dusmintApi.toggleVendorStatus(targetId, nextState).catch(() => {
+        setStoreOpen(!nextState);
+        Alert.alert('Status Update Failed', 'Could not update store status. Please try again.');
       });
     }
   };
@@ -350,11 +326,13 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
 
   // 3-Stage Pipeline:
   // 1. To Pack: Orders needing merchant action (pending, accepted, packing)
-  const toPackOrders = orders.filter((o) => o.status === 'pending' || o.status === 'accepted' || o.status === 'packing');
-  // 2. Ready: Packed & sealed with QR code, awaiting rider pickup
-  const readyOrders = orders.filter((o) => o.status === 'ready');
-  // 3. Delivered: Completed handovers
-  const deliveredOrders = orders.filter((o) => o.status === 'picked_up' || o.status === 'delivered');
+  const toPackOrders = orders.filter(
+    (o) => o.status === 'pending' || o.status === 'accepted' || o.status === 'packing'
+  );
+  // 2. Ready: Packed & awaiting rider pickup, or picked up & in transit
+  const readyOrders = orders.filter((o) => o.status === 'ready' || o.status === 'picked_up');
+  // 3. Delivered: Strictly completed customer deliveries
+  const deliveredOrders = orders.filter((o) => o.status === 'delivered');
 
   const displayedOrders =
     activeTab === 'to_pack'
@@ -363,20 +341,45 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
       ? readyOrders
       : deliveredOrders;
 
-  // Total orders count
-  const totalOrdersCount = orders.length;
+  const toggleExpandItems = (partId: string) => {
+    setExpandedOrderIds((prev) => ({ ...prev, [partId]: !prev[partId] }));
+  };
 
-  // Shortage alert action
+  const handleCallPhone = (phone?: string | null) => {
+    if (!phone) return;
+    const cleaned = phone.replace(/[^\d+]/g, '');
+    if (!cleaned) return;
+    Linking.openURL(`tel:${cleaned}`).catch(() => {
+      Alert.alert('Cannot Open Dialer', `Please dial ${phone}`);
+    });
+  };
+
+  // Shortage alert action wired to backend
   const handleReportShortage = (order: VendorOrderPart) => {
+    const displayCode = formatDisplayOrderCode(order.orderCode);
     Alert.alert(
       'Report Item Shortage',
-      `Mark an item unavailable for ${order.orderCode}? Customer and rider will be alerted immediately.`,
+      `Mark item shortage for ${displayCode}? Customer and operations will be alerted immediately.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Confirm Shortage',
           style: 'destructive',
-          onPress: () => Alert.alert('Shortage Reported', 'Operations and rider have been informed.'),
+          onPress: async () => {
+            setActionLoadingId(order.partId);
+            try {
+              await dusmintApi.reportOrderShortage(order.partId, {
+                vendorId: (activeVendor?.id || selectedVendorId) || undefined,
+                reason: 'Item unavailable in store',
+              });
+              Alert.alert('Shortage Reported', 'Customer and operations have been informed.');
+              fetchOrders();
+            } catch (err: any) {
+              Alert.alert('Report Failed', err?.message || 'Could not report shortage.');
+            } finally {
+              setActionLoadingId(null);
+            }
+          },
         },
       ]
     );
@@ -489,21 +492,21 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
             {/* Metric 1: Total Orders - Left Aligned flush with TODAY'S INCOME */}
             <View style={styles.singleLineMetricBoxLeft}>
               <Ionicons name="receipt-outline" size={15} color="#000000" style={{ marginRight: 6 }} />
-              <Text style={styles.singleLineLabel}>Total Orders:</Text>
-              <Text style={styles.singleLineVal}>{totalOrdersCount}</Text>
+              <Text style={styles.singleLineLabel}>Today Orders:</Text>
+              <Text style={styles.singleLineVal}>{todayOrdersCountMetric}</Text>
             </View>
 
             <View style={styles.contextMetricDivider} />
 
-            {/* Metric 2: Total Deliveries - Right Aligned */}
+            {/* Metric 2: Today Deliveries - Right Aligned */}
             <TouchableOpacity
               style={styles.singleLineMetricBoxRight}
               onPress={() => handleSelectTab('delivered', 2)}
               activeOpacity={0.7}
             >
               <Ionicons name="bicycle-outline" size={16} color="#000000" style={{ marginRight: 6 }} />
-              <Text style={styles.singleLineLabel}>Total Deliveries:</Text>
-              <Text style={styles.singleLineVal}>{deliveredOrders.length}</Text>
+              <Text style={styles.singleLineLabel}>Delivered:</Text>
+              <Text style={styles.singleLineVal}>{todayDeliveredCountMetric}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -524,7 +527,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
           {(
             [
               { key: 'to_pack', label: 'To Pack', count: toPackOrders.length },
-              { key: 'ready', label: 'Picked', count: readyOrders.length },
+              { key: 'ready', label: 'Ready', count: readyOrders.length },
               { key: 'delivered', label: 'Delivered', count: deliveredOrders.length },
             ] as const
           ).map((tab, idx) => {
@@ -559,100 +562,208 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
             </View>
             <Text style={styles.emptyTitle}>
               {activeTab === 'to_pack'
-                ? 'No Pending Orders'
+                ? 'No Orders to Pack'
                 : activeTab === 'ready'
-                ? 'No Orders Waiting for Rider'
+                ? 'No Ready Orders'
                 : 'No Delivered Orders Yet'}
             </Text>
             <Text style={styles.emptySubtitle}>
               {activeTab === 'to_pack'
-                ? 'New incoming customer orders will ring and appear here instantly.'
+                ? 'New customer orders will arrive here ready to accept and pack.'
                 : activeTab === 'ready'
-                ? 'Orders packed and sealed will appear here ready for rider pickup.'
-                : 'Delivered orders will appear here automatically.'}
+                ? 'Packed orders waiting for rider or out for pickup appear here.'
+                : 'Completed deliveries will appear here automatically.'}
             </Text>
           </View>
         )}
 
-        {/* 4. Minimal, High-Contrast Order Cards */}
+        {/* 4. Minimal, High-Signal Order Cards */}
         {displayedOrders.map((order) => {
-          const isPending = order.status === 'pending' || order.status === 'accepted';
           const isPacking = order.status === 'packing';
           const isReady = order.status === 'ready';
-          const isDone = order.status === 'picked_up' || order.status === 'delivered';
-          const netPayout = Math.round((order.subtotalPaise * 0.9) / 100);
+          const isPickedUp = order.status === 'picked_up';
+          const isDelivered = order.status === 'delivered';
+          const isToPack = activeTab === 'to_pack';
+
+          const pct = order.commissionPct ?? 10;
+          const netPaise =
+            typeof order.netPayoutPaise === 'number'
+              ? order.netPayoutPaise
+              : Math.round(order.subtotalPaise * (1 - pct / 100));
+          const netPayout = Math.round(netPaise / 100);
+          const displayCode = formatDisplayOrderCode(order.orderCode);
+          const packedWeightText = formatPackWeight(order.packedWeightGrams);
+          const isBusy = actionLoadingId === order.partId;
+          const isExpanded = isToPack || Boolean(expandedOrderIds[order.partId]);
+
+          const statusBadge = (() => {
+            switch (order.status) {
+              case 'pending':
+                return { label: 'New', bg: '#ECFDF5', border: '#BBF7D0', text: '#047A36' };
+              case 'accepted':
+                return { label: 'Accepted', bg: '#EFF6FF', border: '#BFDBFE', text: '#1D4ED8' };
+              case 'packing':
+                return { label: 'Packing', bg: '#FFFBEB', border: '#FDE68A', text: '#B45309' };
+              case 'ready':
+                return { label: 'Awaiting Rider', bg: '#ECFDF5', border: '#BBF7D0', text: '#047A36' };
+              case 'picked_up':
+                return { label: 'With Rider', bg: '#EFF6FF', border: '#BFDBFE', text: '#1D4ED8' };
+              case 'delivered':
+                return { label: 'Delivered', bg: '#F0FDF4', border: '#BBF7D0', text: '#15803D' };
+              default:
+                return null;
+            }
+          })();
+
+          const timeLabel = isDelivered && order.deliveredAt
+            ? `Delivered ${formatOrderTime(order.deliveredAt)}`
+            : isPickedUp && order.pickedUpAt
+            ? `Picked ${formatOrderTime(order.pickedUpAt)}`
+            : formatOrderTime(order.createdAt, order.slotTime);
+
+          const riderLabel = order.driverName || order.riderName;
+          const riderPillText =
+            order.rideStatus === 'arrived' || order.rideStatus === 'in_progress'
+              ? 'Rider Arriving'
+              : riderLabel
+              ? 'Rider Assigned'
+              : 'Assigning Rider';
 
           return (
             <View key={order.partId} style={[styles.orderCard, isReady && styles.orderCardReady]}>
-              {/* Card Header: Order Code, Placed Time & Driver Partner, and Amount */}
+              {/* Card Header: Order Code + Status Pill | Net Payout */}
               <View style={styles.cardHeaderRow}>
                 <View style={{ flex: 1, marginRight: 12 }}>
                   <View style={styles.orderCodeRow}>
-                    <Text style={styles.orderCodeText}>{order.orderCode}</Text>
+                    <Text style={styles.orderCodeText} numberOfLines={1}>
+                      {displayCode}
+                    </Text>
+                    {statusBadge && (
+                      <View
+                        style={[
+                          styles.statusTag,
+                          { backgroundColor: statusBadge.bg, borderColor: statusBadge.border },
+                        ]}
+                      >
+                        <Text style={[styles.statusTagText, { color: statusBadge.text }]}>
+                          {statusBadge.label}
+                        </Text>
+                      </View>
+                    )}
                   </View>
+
+                  {/* Minimal Sub-header: Time & Relevant Meta (Rider or Item Count) */}
                   <View style={styles.slotRow}>
                     <View style={styles.orderTimeBadge}>
                       <Ionicons name="time-outline" size={12} color="#047A36" style={{ marginRight: 4 }} />
-                      <Text style={styles.orderTimeBadgeText}>
-                        {formatOrderPlacedTime(order.createdAt, order.slotTime)}
-                      </Text>
+                      <Text style={styles.orderTimeBadgeText}>{timeLabel}</Text>
                     </View>
-                    <View style={styles.driverMetaRow}>
-                      {order.status === 'picked_up' || order.status === 'delivered' ? (
-                        <>
-                          <Ionicons name="bicycle-outline" size={12} color="#047A36" style={{ marginRight: 4 }} />
-                          <Text style={styles.slotText} numberOfLines={1}>
-                            {order.driverName || order.riderName || 'Riksho Buddy'}
-                            {order.riderPhone ? ` · ${order.riderPhone}` : ''}
-                          </Text>
-                        </>
-                      ) : (
-                        <>
-                          <Ionicons name="call-outline" size={12} color="#475569" style={{ marginRight: 4 }} />
-                          <Text style={styles.slotText} numberOfLines={1}>
-                            {[order.customerPhone, order.customerDistrict].filter(Boolean).join(' · ') || 'Customer'}
-                          </Text>
-                        </>
-                      )}
-                    </View>
+
+                    {isToPack ? (
+                      <>
+                        {order.slotTime ? (
+                          <View style={styles.driverMetaRow}>
+                            <Text style={styles.slotText} numberOfLines={1}>
+                              {order.slotTime}
+                            </Text>
+                          </View>
+                        ) : null}
+                        {order.customerPhone ? (
+                          <TouchableOpacity
+                            style={styles.driverMetaRow}
+                            onPress={() => handleCallPhone(order.customerPhone)}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons name="call-outline" size={12} color="#047A36" style={{ marginRight: 4 }} />
+                            <Text style={styles.slotText}>Customer</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </>
+                    ) : riderLabel ? (
+                      <TouchableOpacity
+                        style={styles.driverMetaRow}
+                        onPress={() => handleCallPhone(order.riderPhone)}
+                        disabled={!order.riderPhone}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="bicycle-outline" size={12} color="#047A36" style={{ marginRight: 4 }} />
+                        <Text style={styles.slotText} numberOfLines={1}>
+                          {riderLabel}
+                        </Text>
+                        {order.riderPhone ? (
+                          <Ionicons name="call-outline" size={11} color="#047A36" style={{ marginLeft: 5 }} />
+                        ) : null}
+                      </TouchableOpacity>
+                    ) : isReady ? (
+                      <View style={styles.driverMetaRow}>
+                        <Ionicons name="bicycle-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
+                        <Text style={styles.slotText}>Finding rider...</Text>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
 
-                {/* Order Amount */}
+                {/* Net Payout */}
                 <View style={styles.payoutBox}>
                   <Text style={styles.payoutAmountText}>₹{netPayout}</Text>
                 </View>
               </View>
 
-              {/* Items List Box - Clear weights and names scannable at a glance */}
-              <View style={styles.itemsBox}>
-                {order.items.map((item, idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.itemRow,
-                      idx < order.items.length - 1 && styles.itemRowBorder,
-                    ]}
-                  >
-                    <View style={styles.itemBullet} />
-                    <View style={styles.itemNameWrapper}>
-                      <Text style={styles.itemName} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                    </View>
-                    <View style={styles.itemWeightBadge}>
-                      <Text style={styles.itemWeightText}>{item.unit}</Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
+              {/* Items Section: Expanded for To Pack, Collapsible Summary for Ready & Delivered */}
+              {!isToPack && (
+                <TouchableOpacity
+                  style={styles.itemsSummaryRow}
+                  onPress={() => toggleExpandItems(order.partId)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.itemsSummaryText} numberOfLines={1}>
+                    {order.items.length} {order.items.length === 1 ? 'item' : 'items'}
+                    {packedWeightText ? ` · ${packedWeightText}` : ''}
+                    {order.items[0] ? ` · ${order.items[0].name}${order.items.length > 1 ? ` +${order.items.length - 1}` : ''}` : ''}
+                  </Text>
+                  <Ionicons
+                    name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color="#64748B"
+                  />
+                </TouchableOpacity>
+              )}
 
-              {/* Action Button Row */}
+              {isExpanded && order.items.length > 0 && (
+                <View style={styles.itemsBox}>
+                  {order.items.map((item, idx) => {
+                    const qtyBadge =
+                      item.quantity > 1 ? `${item.quantity} × ${item.unit}` : item.unit;
+                    return (
+                      <View
+                        key={item.id || idx}
+                        style={[
+                          styles.itemRow,
+                          idx < order.items.length - 1 && styles.itemRowBorder,
+                        ]}
+                      >
+                        <View style={styles.itemBullet} />
+                        <View style={styles.itemNameWrapper}>
+                          <Text style={styles.itemName} numberOfLines={1}>
+                            {item.name}
+                          </Text>
+                        </View>
+                        <View style={styles.itemWeightBadge}>
+                          <Text style={styles.itemWeightText}>{qtyBadge}</Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* Action / Status Footer */}
               {order.status === 'pending' && (
                 <View style={styles.actionRow}>
                   <TouchableOpacity
                     style={styles.missingItemBtn}
                     activeOpacity={0.7}
+                    disabled={isBusy}
                     onPress={() => handleRejectOrder(order)}
                   >
                     <Ionicons name="close-circle-outline" size={15} color="#DC2626" style={{ marginRight: 4 }} />
@@ -662,10 +773,17 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                   <TouchableOpacity
                     style={styles.primaryPackBtn}
                     activeOpacity={0.85}
+                    disabled={isBusy}
                     onPress={() => handleAcceptOrder(order)}
                   >
-                    <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.primaryPackBtnText}>Accept Order ({order.items.length})</Text>
+                    {isBusy ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                        <Text style={styles.primaryPackBtnText}>Accept Order ({order.items.length})</Text>
+                      </>
+                    )}
                   </TouchableOpacity>
                 </View>
               )}
@@ -675,6 +793,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                   <TouchableOpacity
                     style={styles.missingItemBtn}
                     activeOpacity={0.7}
+                    disabled={isBusy}
                     onPress={() => handleReportShortage(order)}
                   >
                     <Ionicons name="alert-circle-outline" size={15} color="#DC2626" style={{ marginRight: 4 }} />
@@ -687,7 +806,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                     onPress={() =>
                       navigation.navigate('VendorPack', {
                         partId: order.partId,
-                        orderCode: order.orderCode,
+                        orderCode: displayCode,
                         items: order.items,
                         subtotalPaise: order.subtotalPaise,
                       })
@@ -706,7 +825,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                   onPress={() =>
                     navigation.navigate('VendorPack', {
                       partId: order.partId,
-                      orderCode: order.orderCode,
+                      orderCode: displayCode,
                       items: order.items,
                       subtotalPaise: order.subtotalPaise,
                     })
@@ -722,24 +841,49 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                   <View style={styles.readyStatusLeft}>
                     <Ionicons name="checkmark-circle" size={18} color="#047A36" style={{ marginRight: 6 }} />
                     <View>
-                      <Text style={styles.readyStatusTitle}>Packed & Sealed</Text>
-                      <Text style={styles.readyStatusSub}>Tape: {order.sealQr || 'DST-SEAL-OK'}</Text>
+                      <Text style={styles.readyStatusTitle}>
+                        Packed & Sealed{packedWeightText ? ` · ${packedWeightText}` : ''}
+                      </Text>
+                      {order.sealQr ? (
+                        <Text style={styles.readyStatusSub}>Seal: {order.sealQr}</Text>
+                      ) : null}
                     </View>
                   </View>
                   <View style={styles.riderPill}>
                     <Ionicons name="bicycle-outline" size={13} color="#047A36" style={{ marginRight: 4 }} />
-                    <Text style={styles.riderPillText}>Rider Arriving</Text>
+                    <Text style={styles.riderPillText}>{riderPillText}</Text>
                   </View>
                 </View>
               )}
 
-              {isDone && (
+              {isPickedUp && (
+                <View style={styles.readyStatusStrip}>
+                  <View style={styles.readyStatusLeft}>
+                    <Ionicons name="bicycle" size={18} color="#1D4ED8" style={{ marginRight: 6 }} />
+                    <View>
+                      <Text style={[styles.readyStatusTitle, { color: '#1D4ED8' }]}>
+                        Picked Up by Rider
+                      </Text>
+                      {order.sealQr ? (
+                        <Text style={[styles.readyStatusSub, { color: '#1E40AF' }]}>Seal: {order.sealQr}</Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  <View style={[styles.riderPill, { backgroundColor: '#DBEAFE' }]}>
+                    <Text style={[styles.riderPillText, { color: '#1D4ED8' }]}>On the Way</Text>
+                  </View>
+                </View>
+              )}
+
+              {isDelivered && (
                 <View style={styles.deliveredStatusStrip}>
                   <View style={styles.deliveredLeft}>
                     <Ionicons name="checkmark-done" size={16} color="#15803D" style={{ marginRight: 6 }} />
-                    <Text style={styles.deliveredText}>Delivered to Customer</Text>
+                    <Text style={styles.deliveredText}>Delivered</Text>
                   </View>
-                  <Text style={styles.settledText}>Settled to UPI</Text>
+                  <Text style={styles.settledText}>
+                    {order.settlementStatus === 'settled' ? 'Settled to UPI' : 'Pending 9:30 PM Batch'}
+                  </Text>
                 </View>
               )}
             </View>
@@ -1156,12 +1300,43 @@ const styles = StyleSheet.create({
   orderCodeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   orderCodeText: {
-    fontFamily: 'PlusJakartaSans-Medium',
-    fontSize: 19,
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 17.5,
     color: '#0F172A',
     letterSpacing: -0.3,
+  },
+  statusTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  statusTagText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 11,
+  },
+  itemsSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 12,
+  },
+  itemsSummaryText: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 13,
+    color: '#334155',
+    marginRight: 8,
   },
   slotRow: {
     flexDirection: 'row',
