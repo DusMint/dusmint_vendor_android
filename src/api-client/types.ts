@@ -197,14 +197,23 @@ export interface VendorOrderPart {
   orderId: string;
   orderCode: string;
   status: 'pending' | 'accepted' | 'packing' | 'ready' | 'picked_up' | 'delivered';
+  slotName?: string;
   slotTime: string;
   subtotalPaise: number;
+  commissionPct?: number;
+  netPayoutPaise?: number;
   packedWeightGrams?: number | null;
   sealQr?: string | null;
+  packedAt?: string | null;
+  readyAt?: string | null;
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
+  settlementStatus?: 'settled' | 'pending_batch' | null;
   createdAt?: string;
   driverName?: string | null;
   riderName?: string | null;
   riderPhone?: string | null;
+  rideStatus?: string | null;
   customerPhone?: string | null;
   customerDistrict?: string | null;
   items: VendorOrderItem[];
@@ -227,6 +236,9 @@ export interface VendorStockItem {
 
 export interface VendorEarningsData {
   todaySalesPaise: number;
+  todayNetIncomePaise?: number;
+  todayOrdersCount?: number;
+  todayDeliveredCount?: number;
   commissionDeductedPaise: number;
   netPayoutPendingPaise: number;
   payoutVpa: string;

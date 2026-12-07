@@ -372,6 +372,14 @@ export class DusmintApiClient {
     return res.data;
   }
 
+  async reportOrderShortage(
+    partId: string,
+    payload: { vendorId?: string; reason?: string; itemIds?: string[] }
+  ): Promise<{ success: boolean; message?: string }> {
+    const res = await this.client.post(`/vendor/orders/${partId}/shortage`, payload);
+    return res.data;
+  }
+
   async packOrderPart(
     partId: string,
     payload: { sealQr: string; packedWeightGrams?: number }

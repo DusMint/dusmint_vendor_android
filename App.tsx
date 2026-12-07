@@ -65,7 +65,7 @@ function CustomVendorTabBar({ state, descriptors, navigation, insets }: BottomTa
   const bottomInset = insets.bottom > 0 ? insets.bottom : 8;
   const [barWidth, setBarWidth] = useState(0);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
-  const pendingOrdersCount = useVendorAuthStore((s) => s.pendingOrdersCount ?? 2);
+  const pendingOrdersCount = useVendorAuthStore((s) => s.pendingOrdersCount ?? 0);
 
   // Animated sliding indicator value tracking route index (0, 1, 2, 3)
   const slideAnim = useRef(new Animated.Value(state.index)).current;

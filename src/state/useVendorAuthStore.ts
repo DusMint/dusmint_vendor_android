@@ -106,7 +106,7 @@ export const useVendorAuthStore = create<VendorAuthState>()(
       isLoading: false,
       // If native storage is not compiled into the APK, start hydrated to avoid blocking the UI
       isHydrated: !hasNativeAsyncStorage,
-      pendingOrdersCount: 2,
+      pendingOrdersCount: 0,
       isStoreOpen: true,
       breakUntil: null,
       accountAlert: null,
