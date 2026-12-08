@@ -83,19 +83,65 @@ export class DusmintApiClient {
     ownerName: string;
     ownerPhone: string;
     email?: string;
+    panNumber: string;
+    aadhaarNumber: string;
     shopName: string;
     category?: string;
     address: string;
     lat?: number;
     lng?: number;
     shopPhotoUrls?: string[];
-    bankOrUpi: string;
+    accountNumber: string;
+    confirmAccountNumber: string;
+    ifscCode: string;
+    bankName?: string;
+    branchName?: string;
+    accountHolderName?: string;
+    razorpayContactId?: string | null;
+    razorpayFundAccountId?: string | null;
+    bankVerificationMethod?: string;
+    bankVerified?: boolean;
     authUserId?: string;
     drugLicenseNo?: string;
     pharmacistName?: string;
     drugLicensePhoto?: string;
   }): Promise<{ success: boolean; message: string; vendor: any }> {
     const res = await this.client.post('/vendor/onboarding', data);
+    return res.data;
+  }
+
+  async lookupIfsc(ifsc: string): Promise<{
+    valid: boolean;
+    ifsc: string;
+    bank: string;
+    branch: string;
+    city?: string;
+  }> {
+    const res = await this.client.get(`/vendor/bank/ifsc/${encodeURIComponent(ifsc)}`);
+    return res.data;
+  }
+
+  async verifyVendorBankAccount(payload: {
+    vendorId?: string;
+    ownerName?: string;
+    phone?: string;
+    accountNumber: string;
+    confirmAccountNumber: string;
+    ifscCode: string;
+  }): Promise<{
+    success: boolean;
+    verified: boolean;
+    status: string;
+    method: string;
+    bankName: string;
+    branchName: string;
+    ifscCode: string;
+    accountLast4: string;
+    registeredName: string;
+    razorpayContactId?: string | null;
+    razorpayFundAccountId?: string | null;
+  }> {
+    const res = await this.client.post('/vendor/bank/verify', payload);
     return res.data;
   }
 
@@ -288,7 +334,16 @@ export class DusmintApiClient {
     payload: {
       shopName?: string;
       ownerName?: string;
-      bankOrUpi?: string;
+      panNumber?: string;
+      aadhaarNumber?: string;
+      accountNumber?: string;
+      ifscCode?: string;
+      bankName?: string;
+      branchName?: string;
+      accountHolderName?: string;
+      bankVerified?: boolean;
+      razorpayContactId?: string | null;
+      razorpayFundAccountId?: string | null;
       category?: string;
       address?: string;
       shopPhotoUrls?: string[];
@@ -328,7 +383,6 @@ export class DusmintApiClient {
       const dbPayload: any = {};
       if (payload.shopName) dbPayload.name = payload.shopName;
       if (payload.ownerName) dbPayload.owner_name = payload.ownerName;
-      if (payload.bankOrUpi) dbPayload.bank_or_upi = payload.bankOrUpi;
       if (payload.category) dbPayload.category = payload.category;
       if (payload.address) dbPayload.address = payload.address;
       if (payload.shopPhotoUrls) dbPayload.shop_photo_urls = payload.shopPhotoUrls;

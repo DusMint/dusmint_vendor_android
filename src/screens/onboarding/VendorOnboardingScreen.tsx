@@ -24,6 +24,12 @@ import {
   MedicalComplianceFields,
   categoryIncludesMedicine,
 } from '../../components/MedicalComplianceFields';
+import {
+  BankAccountFields,
+  BankVerificationResult,
+  validatePanNumber,
+  validateAadhaarNumber,
+} from '../../components/BankAccountFields';
 
 // Safe dynamic loader to prevent fatal crash if running an older APK without ExponentImagePicker compiled
 let ImagePicker: any = null;
@@ -52,6 +58,8 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   // Form Fields - Always start fresh without auto-filling previous names
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [aadhaarNumber, setAadhaarNumber] = useState('');
   const [shopName, setShopName] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
@@ -60,8 +68,10 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [shopPhotoUri, setShopPhotoUri] = useState<string | null>(null);
-  const [bankOrUpi, setBankOrUpi] = useState('');
-  const [accountHolder, setAccountHolder] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [confirmAccountNumber, setConfirmAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [verifiedBank, setVerifiedBank] = useState<BankVerificationResult | null>(null);
   const [drugLicenseNo, setDrugLicenseNo] = useState('');
   const [pharmacistName, setPharmacistName] = useState('');
   const [drugLicensePhotoUri, setDrugLicensePhotoUri] = useState<string | null>(null);
@@ -73,7 +83,9 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const [submitting, setSubmitting] = useState(false);
 
   // Step completions
-  const isStep1Done = Boolean(ownerName.trim().length >= 2);
+  const isPanValid = validatePanNumber(panNumber);
+  const isAadhaarValid = validateAadhaarNumber(aadhaarNumber);
+  const isStep1Done = Boolean(ownerName.trim().length >= 2 && isPanValid && isAadhaarValid);
   const isMedicalComplianceDone =
     !hasMedicineCategory ||
     Boolean(drugLicenseNo.trim().length >= 3 && pharmacistName.trim().length >= 2);
@@ -81,7 +93,9 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
     shopName.trim().length >= 2 && address.trim().length >= 5 && isMedicalComplianceDone
   );
   const isStep3Done = Boolean(shopPhotoUri);
-  const isStep4Done = Boolean(bankOrUpi.trim().length >= 4 && bankOrUpi.includes('@'));
+  const isStep4Done = Boolean(
+    verifiedBank?.verified && verifiedBank.accountNumber && verifiedBank.ifscCode
+  );
 
   const completedCount = [isStep1Done, isStep2Done, isStep3Done, isStep4Done].filter(Boolean).length;
   const progressPercent = (completedCount / 4) * 100;
@@ -194,13 +208,24 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         ownerName: ownerName.trim(),
         ownerPhone: phone,
         email: email.trim() || undefined,
+        panNumber: panNumber.trim().toUpperCase(),
+        aadhaarNumber: aadhaarNumber.replace(/\D/g, ''),
         shopName: shopName.trim(),
         category,
         address: address.trim(),
         lat: lat || 25.5941,
         lng: lng || 85.1376,
         shopPhotoUrls: shopPhotoUri ? [shopPhotoUri] : [],
-        bankOrUpi: bankOrUpi.trim(),
+        accountNumber: verifiedBank!.accountNumber,
+        confirmAccountNumber: verifiedBank!.accountNumber,
+        ifscCode: verifiedBank!.ifscCode,
+        bankName: verifiedBank!.bankName,
+        branchName: verifiedBank!.branchName,
+        accountHolderName: verifiedBank!.accountHolderName,
+        razorpayContactId: verifiedBank!.razorpayContactId,
+        razorpayFundAccountId: verifiedBank!.razorpayFundAccountId,
+        bankVerificationMethod: verifiedBank!.method || 'ifsc_check',
+        bankVerified: verifiedBank!.verified,
         authUserId,
         ...(hasMedicineCategory
           ? {
@@ -218,8 +243,17 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         name: payload.shopName,
         owner_name: payload.ownerName,
         owner_phone: payload.ownerPhone,
+        pan_number: payload.panNumber,
+        aadhaar_number: payload.aadhaarNumber,
         address: payload.address,
-        bank_or_upi: payload.bankOrUpi,
+        bank_name: payload.bankName,
+        branch_name: payload.branchName,
+        ifsc_code: payload.ifscCode,
+        bank_account_last4: payload.accountNumber.slice(-4),
+        bank_account_masked: `•••• ${payload.accountNumber.slice(-4)}`,
+        account_holder_name: payload.accountHolderName,
+        bank_verified: true,
+        bank_or_upi: `${payload.bankName} •••• ${payload.accountNumber.slice(-4)}`,
         category: payload.category,
         lat: payload.lat,
         lng: payload.lng,
@@ -262,8 +296,13 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         name: shopName.trim(),
         owner_name: ownerName.trim(),
         owner_phone: phone,
+        pan_number: panNumber.trim().toUpperCase(),
+        aadhaar_number: aadhaarNumber.replace(/\D/g, ''),
         address: address.trim(),
-        bank_or_upi: bankOrUpi.trim(),
+        bank_name: verifiedBank?.bankName || 'Bank',
+        ifsc_code: verifiedBank?.ifscCode || ifscCode,
+        bank_account_last4: verifiedBank?.accountNumber.slice(-4) || '',
+        bank_or_upi: verifiedBank ? `${verifiedBank.bankName} •••• ${verifiedBank.accountNumber.slice(-4)}` : '',
         category,
         shop_photo_urls: shopPhotoUri ? [shopPhotoUri] : [],
         is_open: true,
@@ -357,6 +396,42 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
             <Text style={styles.verifiedTagText}>Verified</Text>
           </View>
         </View>
+      </View>
+
+      <View style={styles.fieldBox}>
+        <Text style={styles.fieldLabel}>PAN CARD NUMBER *</Text>
+        <TextInput
+          style={styles.textInput}
+          placeholder="e.g. ABCDE1234F"
+          placeholderTextColor="#94A3B8"
+          value={panNumber}
+          onChangeText={(t) => setPanNumber(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+          autoCapitalize="characters"
+          maxLength={10}
+        />
+        {panNumber.length > 0 && !isPanValid ? (
+          <Text style={{ fontFamily: 'PlusJakartaSans-Medium', fontSize: 12, color: '#DC2626', marginTop: 4 }}>
+            Enter a valid 10-character PAN (e.g. ABCDE1234F)
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={styles.fieldBox}>
+        <Text style={styles.fieldLabel}>AADHAAR NUMBER *</Text>
+        <TextInput
+          style={styles.textInput}
+          placeholder="12-digit Aadhaar number"
+          placeholderTextColor="#94A3B8"
+          value={aadhaarNumber}
+          onChangeText={(t) => setAadhaarNumber(t.replace(/\D/g, ''))}
+          keyboardType="number-pad"
+          maxLength={12}
+        />
+        {aadhaarNumber.length > 0 && !isAadhaarValid ? (
+          <Text style={{ fontFamily: 'PlusJakartaSans-Medium', fontSize: 12, color: '#DC2626', marginTop: 4 }}>
+            Enter a valid 12-digit Aadhaar number
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.fieldBox}>
@@ -653,7 +728,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   );
 
   // =========================================================================
-  // SUB-STEP 4: PAYOUT & UPI
+  // SUB-STEP 4: PAYOUT & BANK ACCOUNT (3-Field Bank Form + Verification)
   // =========================================================================
   const renderStep4 = () => (
     <ScrollView
@@ -662,7 +737,6 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      {/* Header beside back icon, no description below */}
       <View style={styles.headerRow}>
         <TouchableOpacity
           onPress={() => setActiveStep(null)}
@@ -671,33 +745,21 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         >
           <Ionicons name="arrow-back" size={22} color="#0F172A" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Payout & UPI</Text>
+        <Text style={styles.headerTitle}>Payout & Bank Account</Text>
       </View>
 
-      <View style={styles.fieldBox}>
-        <Text style={styles.fieldLabel}>UPI ID (VPA) *</Text>
-        <TextInput
-          style={styles.textInput}
-          placeholder="Enter your UPI ID"
-          placeholderTextColor="#94A3B8"
-          value={bankOrUpi}
-          onChangeText={setBankOrUpi}
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
-      </View>
-
-      <View style={styles.fieldBox}>
-        <Text style={styles.fieldLabel}>ACCOUNT HOLDER NAME (OPTIONAL)</Text>
-        <TextInput
-          style={styles.textInput}
-          placeholder="Enter account holder name"
-          placeholderTextColor="#94A3B8"
-          value={accountHolder}
-          onChangeText={setAccountHolder}
-          autoCapitalize="words"
-        />
-      </View>
+      <BankAccountFields
+        ownerName={ownerName}
+        phone={phone}
+        accountNumber={accountNumber}
+        onChangeAccountNumber={setAccountNumber}
+        confirmAccountNumber={confirmAccountNumber}
+        onChangeConfirmAccountNumber={setConfirmAccountNumber}
+        ifscCode={ifscCode}
+        onChangeIfscCode={setIfscCode}
+        verifiedBank={verifiedBank}
+        onVerifiedBankChange={setVerifiedBank}
+      />
 
       <TouchableOpacity
         style={[styles.saveBtn, !isStep4Done && styles.btnDisabled]}
@@ -705,7 +767,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         onPress={() => setActiveStep(null)}
         activeOpacity={0.85}
       >
-        <Text style={styles.saveBtnText}>SAVE & CONTINUE</Text>
+        <Text style={styles.saveBtnText}>CONFIRM & SAVE BANK ACCOUNT</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -717,7 +779,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
     {
       id: 1,
       title: 'Owner Profile',
-      sub: isStep1Done ? `${ownerName} • ${phone}` : 'Full name & mobile details',
+      sub: isStep1Done ? `${ownerName} • PAN: ${panNumber}` : 'Name, PAN Card & Aadhaar KYC',
       icon: 'person-outline',
       isDone: isStep1Done,
     },
@@ -743,8 +805,10 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
     },
     {
       id: 4,
-      title: 'Payout & UPI',
-      sub: isStep4Done ? `UPI: ${bankOrUpi}` : 'Daily settlement UPI ID',
+      title: 'Payout & Bank Account',
+      sub: isStep4Done
+        ? `${verifiedBank?.bankName} •••• ${verifiedBank?.accountNumber.slice(-4)}`
+        : 'Verify bank account for daily payouts',
       icon: 'wallet-outline',
       isDone: isStep4Done,
     },
