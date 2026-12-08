@@ -368,7 +368,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isAuthenticated || !authToken) return;
-    registerVendorPushToken(authToken);
+    registerVendorPushToken(authToken, activeVendorId);
     const cleanupPush = attachVendorPushListeners(() => {
       if (navigationRef.isReady()) {
         try {
@@ -377,7 +377,7 @@ export default function App() {
       }
     });
     return () => cleanupPush();
-  }, [isAuthenticated, authToken]);
+  }, [isAuthenticated, authToken, activeVendorId]);
 
   useEffect(() => {
     if (!isAuthenticated || !activeVendorId) return;

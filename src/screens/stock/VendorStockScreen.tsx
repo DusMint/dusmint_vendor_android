@@ -705,6 +705,10 @@ export const VendorStockScreen: React.FC = () => {
       activeVendor.id,
       ({ action, item }) => {
         if (!item?.id) return;
+        // Do not let an in-flight/older broadcast clobber active local +/- taps
+        if (pendingStockPayloadRef.current[item.id] || stockSyncTimersRef.current[item.id]) {
+          return;
+        }
         setItems((prev) => {
           if (action === 'deleted') {
             return prev.filter((i) => i.id !== item.id);
@@ -747,11 +751,22 @@ export const VendorStockScreen: React.FC = () => {
         delete stockSyncTimersRef.current[itemId];
         delete pendingStockPayloadRef.current[itemId];
         if (finalPayload) {
-          dusmintApi.updateVendorStock(itemId, finalPayload).catch(() => {});
+          dusmintApi
+            .updateVendorStock(itemId, finalPayload)
+            .then((res) => {
+              if (res?.item?.id && !pendingStockPayloadRef.current[itemId] && !stockSyncTimersRef.current[itemId]) {
+                setItems((prev) =>
+                  prev.map((it) => (it.id === res.item!.id ? { ...it, ...res.item } : it))
+                );
+              }
+            })
+            .catch(() => {
+              showToast('Failed to save stock update. Pull to refresh.');
+            });
         }
       }, 350);
     },
-    []
+    [setItems, showToast]
   );
 
   // Flush any pending debounced stock updates on unmount

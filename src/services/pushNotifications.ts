@@ -1,4 +1,4 @@
-import { NativeModules, Platform, Vibration } from 'react-native';
+import { NativeModules, PermissionsAndroid, Platform, Vibration } from 'react-native';
 import { dusmintApi } from '../api-client/client';
 
 const GENERAL_CHANNEL_ID = 'riksho_general';
@@ -94,7 +94,10 @@ export function registerVendorBackgroundMessageHandler() {
   } catch {}
 }
 
-export async function registerVendorPushToken(authToken?: string | null): Promise<void> {
+export async function registerVendorPushToken(
+  authToken?: string | null,
+  vendorId?: string | null
+): Promise<void> {
   if (!authToken) return;
   const messaging = getFirebaseMessaging();
   const Notifications = getExpoNotifications();
@@ -102,6 +105,10 @@ export async function registerVendorPushToken(authToken?: string | null): Promis
   try {
     configureNotificationBehavior();
     await ensureVendorNotificationChannels();
+
+    if (Platform.OS === 'android' && Platform.Version >= 33) {
+      await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => {});
+    }
 
     if (Notifications?.requestPermissionsAsync) {
       await Notifications.requestPermissionsAsync().catch(() => {});
@@ -116,11 +123,15 @@ export async function registerVendorPushToken(authToken?: string | null): Promis
     await dusmintApi.registerPushToken(
       fcmToken,
       Platform.OS === 'ios' ? 'ios' : 'android',
-      'dusmint_vendor'
+      'dusmint_vendor',
+      vendorId || undefined
     );
 
     await messaging().subscribeToTopic('all_users').catch(() => {});
     await messaging().subscribeToTopic('dusmint_partners').catch(() => {});
+    if (vendorId) {
+      await messaging().subscribeToTopic(`vendor_${vendorId}`).catch(() => {});
+    }
   } catch (err) {
     console.warn('[VendorPush] Registration failed:', err);
   }

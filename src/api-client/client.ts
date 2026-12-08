@@ -102,9 +102,15 @@ export class DusmintApiClient {
   async registerPushToken(
     token: string,
     platform: 'android' | 'ios' = 'android',
-    app: 'dusmint_vendor' | 'dusmint_customer' = 'dusmint_vendor'
+    app: 'dusmint_vendor' | 'dusmint_customer' = 'dusmint_vendor',
+    vendorId?: string
   ): Promise<{ success: boolean }> {
-    const res = await this.client.post('/push/fcm-register', { token, platform, app });
+    const res = await this.client.post('/push/fcm-register', {
+      token,
+      platform,
+      app,
+      ...(vendorId ? { vendorId } : {}),
+    });
     return res.data;
   }
 
@@ -406,13 +412,9 @@ export class DusmintApiClient {
   async updateVendorStock(
     itemId: string,
     payload: { inStock?: boolean; price?: number; stockKg?: number; stockGrams?: number }
-  ): Promise<{ success: boolean }> {
-    try {
-      const res = await this.client.put(`/vendor/stock/${itemId}`, payload);
-      return res.data;
-    } catch {
-      return { success: true };
-    }
+  ): Promise<{ success: boolean; item?: VendorStockItem }> {
+    const res = await this.client.put(`/vendor/stock/${itemId}`, payload);
+    return res.data;
   }
 
   async getVendorEarnings(vendorId?: string): Promise<VendorEarningsData> {
