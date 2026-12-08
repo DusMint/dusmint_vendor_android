@@ -234,14 +234,49 @@ export interface VendorStockItem {
   reservedKg?: number;
 }
 
+export interface VendorEarningsOrderItem {
+  name: string;
+  qtyText: string;
+  rateText: string;
+  itemTotal: number;
+}
+
+export interface VendorEarningsOrderRecord {
+  id: string;
+  orderId?: string;
+  orderCode: string;
+  dateStr: string;
+  timestamp: number;
+  payoutAmount: number;
+  status: 'Delivered' | 'Cancelled' | 'Ready' | 'In Progress';
+  items: VendorEarningsOrderItem[];
+}
+
+export interface VendorSettlementRecord {
+  id?: string;
+  date: string;
+  dateStr?: string;
+  amountPaise: number;
+  refId?: string;
+  status: string;
+  upiId?: string;
+}
+
 export interface VendorEarningsData {
+  range?: 'today' | 'week' | 'month';
   todaySalesPaise: number;
   todayNetIncomePaise?: number;
   todayOrdersCount?: number;
   todayDeliveredCount?: number;
+  rangeSalesPaise?: number;
+  rangeNetIncomePaise?: number;
+  rangeOrdersCount?: number;
+  rangeDeliveredCount?: number;
   commissionDeductedPaise: number;
   netPayoutPendingPaise: number;
+  remainingSettlementPaise?: number;
   payoutVpa: string;
   settlementSchedule: string;
-  recentSettlements: { date: string; amountPaise: number; status: string }[];
+  orderHistory?: VendorEarningsOrderRecord[];
+  recentSettlements: VendorSettlementRecord[];
 }

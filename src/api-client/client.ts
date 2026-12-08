@@ -417,9 +417,32 @@ export class DusmintApiClient {
     return res.data;
   }
 
-  async getVendorEarnings(vendorId?: string): Promise<VendorEarningsData> {
+  async getVendorEarnings(
+    vendorId?: string,
+    range: 'today' | 'week' | 'month' = 'today'
+  ): Promise<VendorEarningsData> {
     const res = await this.client.get('/vendor/earnings', {
-      params: vendorId ? { vendorId } : undefined,
+      params: {
+        ...(vendorId ? { vendorId } : {}),
+        range,
+      },
+    });
+    return res.data;
+  }
+
+  async requestVendorPayout(
+    vendorId: string,
+    upiId?: string
+  ): Promise<{
+    success: boolean;
+    refId: string;
+    upiId: string;
+    totalAmountRupees: number;
+    settlementsCount: number;
+  }> {
+    const res = await this.client.post('/vendor/earnings/request-payout', {
+      vendorId,
+      ...(upiId ? { upiId } : {}),
     });
     return res.data;
   }
