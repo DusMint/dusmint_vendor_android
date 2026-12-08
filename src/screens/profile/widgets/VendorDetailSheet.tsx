@@ -167,6 +167,20 @@ export const VendorDetailSheet: React.FC<Props> = ({
               </View>
               <View style={styles.divider} />
               <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>PAN Card</Text>
+                <Text style={styles.infoValue}>
+                  {vendor?.pan_number || 'Not submitted'}
+                </Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Aadhaar Card</Text>
+                <Text style={styles.infoValue}>
+                  {vendor?.aadhaar_masked || vendor?.aadhaar_number || 'Not submitted'}
+                </Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Status</Text>
                 <Text style={[styles.infoValue, { color: vendor?.is_open ? '#15803D' : '#DC2626' }]}>
                   {vendor?.is_open ? '● Online & Accepting Orders' : '● Closed'}
@@ -303,16 +317,16 @@ export const VendorDetailSheet: React.FC<Props> = ({
           </View>
         );
 
-      // 3. Payment UPI Account
+      // 3. Payout & Bank Account
       case 'opt-settlement':
         return (
           <View>
             <View style={styles.sheetHeader}>
               <View style={styles.titleRow}>
                 <View style={styles.headerIconCircle}>
-                  <Ionicons name="card-outline" size={20} color="#0F172A" />
+                  <Ionicons name="business-outline" size={20} color="#0F172A" />
                 </View>
-                <Text style={styles.sheetTitle}>Payment UPI Account</Text>
+                <Text style={styles.sheetTitle}>Payout & Bank Account</Text>
               </View>
               <TouchableOpacity onPress={handleDismiss} style={styles.closeBtn}>
                 <Ionicons name="close" size={20} color="#64748B" />
@@ -321,27 +335,48 @@ export const VendorDetailSheet: React.FC<Props> = ({
 
             <View style={styles.infoCard}>
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Daily Settlement UPI ID</Text>
+                <Text style={styles.infoLabel}>Bank Account</Text>
                 <Text style={[styles.infoValue, { color: '#047A36', fontFamily: 'PlusJakartaSans-Medium' }]}>
-                  {vendor?.bank_or_upi || 'Not linked'}
+                  {vendor?.bank_account_masked
+                    ? `${vendor?.bank_name || 'Bank'} (${vendor.bank_account_masked})`
+                    : vendor?.bank_or_upi || 'Not linked'}
                 </Text>
               </View>
               <View style={styles.divider} />
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Payout Schedule</Text>
-                <Text style={styles.infoValue}>Daily (T+0)</Text>
+                <Text style={styles.infoLabel}>Account Holder</Text>
+                <Text style={styles.infoValue}>
+                  {vendor?.account_holder_name || vendor?.owner_name || '—'}
+                </Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>IFSC Code</Text>
+                <Text style={styles.infoValue}>{vendor?.ifsc_code || '—'}</Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Verification Status</Text>
+                <Text
+                  style={[
+                    styles.infoValue,
+                    { color: vendor?.bank_verified ? '#15803D' : '#D97706' },
+                  ]}
+                >
+                  {vendor?.bank_verified ? '● Verified via Razorpay' : '● Pending Verification'}
+                </Text>
               </View>
               <View style={styles.divider} />
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Payout Mode</Text>
-                <Text style={styles.infoValue}>Direct UPI Bank Transfer</Text>
+                <Text style={styles.infoValue}>NEFT / IMPS Bank Settlement</Text>
               </View>
             </View>
 
             <View style={styles.tipBox}>
               <Ionicons name="shield-checkmark-outline" size={18} color="#0F172A" style={{ marginRight: 8 }} />
               <Text style={styles.tipText}>
-                Daily sales earnings are auto-transferred directly to this UPI account upon rider order pickup.
+                Daily sales earnings are settled directly into your verified bank account via IMPS/NEFT.
               </Text>
             </View>
 
@@ -354,7 +389,7 @@ export const VendorDetailSheet: React.FC<Props> = ({
               }}
             >
               <Ionicons name="pencil" size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
-              <Text style={styles.actionBtnText}>Change UPI ID</Text>
+              <Text style={styles.actionBtnText}>Update Bank Account</Text>
             </TouchableOpacity>
           </View>
         );

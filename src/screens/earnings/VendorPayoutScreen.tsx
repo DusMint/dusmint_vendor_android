@@ -158,13 +158,15 @@ export const VendorPayoutScreen: React.FC<Props> = ({
               <Text style={styles.balanceLabel}>BALANCE</Text>
               <View style={styles.verifiedTag}>
                 <Ionicons name="checkmark-circle" size={12} color="#047A36" style={{ marginRight: 4 }} />
-                <Text style={styles.verifiedTagText}>Verified UPI</Text>
+                <Text style={styles.verifiedTagText}>
+                  {activeVendor?.bank_verified ? 'Verified Bank Account' : 'Linked Bank Account'}
+                </Text>
               </View>
             </View>
 
             <Text style={styles.balanceAmountText}>{formatRupee(balance)}</Text>
             <Text style={styles.balanceSubText}>
-              {payoutUpi || 'Not configured'}
+              {payoutUpi || 'Bank Account Not Configured'}
             </Text>
 
             {/* Concise Auto-Settlement Notice */}
@@ -259,7 +261,7 @@ export const VendorPayoutScreen: React.FC<Props> = ({
 
               <Text style={styles.modalTitle}>Confirm Instant Payout</Text>
               <Text style={styles.modalSub}>
-                Funds will be transferred directly to your verified UPI account via IMPS within 15 minutes.
+                Funds will be transferred directly to your verified bank account via IMPS/NEFT within 15 minutes.
               </Text>
 
               <View style={styles.modalSummaryBox}>
@@ -269,7 +271,7 @@ export const VendorPayoutScreen: React.FC<Props> = ({
                 </View>
                 <View style={styles.modalSummaryRow}>
                   <Text style={styles.modalSummaryLabel}>Linked Account</Text>
-                  <Text style={styles.modalSummaryValUpi}>{payoutUpi || 'sumit@hdfc'}</Text>
+                  <Text style={styles.modalSummaryValUpi}>{payoutUpi || 'Bank Account Not Configured'}</Text>
                 </View>
                 <View style={styles.modalSummaryRow}>
                   <Text style={styles.modalSummaryLabel}>Processing Fee</Text>

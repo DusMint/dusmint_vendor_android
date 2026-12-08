@@ -25,6 +25,14 @@ import {
   MedicalComplianceFields,
   categoryIncludesMedicine,
 } from '../../../components/MedicalComplianceFields';
+import {
+  BankAccountFields,
+  BankVerificationResult,
+  validatePanNumber,
+  validateAadhaarNumber,
+  ACCOUNT_REGEX,
+  IFSC_REGEX,
+} from '../../../components/BankAccountFields';
 
 interface Props {
   visible: boolean;
@@ -58,7 +66,13 @@ export const EditVendorModal: React.FC<Props> = ({
 
   const [shopName, setShopName] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [bankOrUpi, setBankOrUpi] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [aadhaarNumber, setAadhaarNumber] = useState('');
+  const [isEditingBank, setIsEditingBank] = useState(false);
+  const [accountNumber, setAccountNumber] = useState('');
+  const [confirmAccountNumber, setConfirmAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [verifiedBank, setVerifiedBank] = useState<BankVerificationResult | null>(null);
   const [address, setAddress] = useState('');
   const [category, setCategory] = useState('groceries');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -93,7 +107,14 @@ export const EditVendorModal: React.FC<Props> = ({
       if (vendor) {
         setShopName(vendor.name || '');
         setOwnerName(vendor.owner_name || '');
-        setBankOrUpi(vendor.bank_or_upi || '');
+        setPanNumber(vendor.pan_number || '');
+        setAadhaarNumber(vendor.aadhaar_number || '');
+        const hasLinkedBank = Boolean(vendor.bank_account_last4 && vendor.ifsc_code);
+        setIsEditingBank(!hasLinkedBank);
+        setAccountNumber('');
+        setConfirmAccountNumber('');
+        setIfscCode('');
+        setVerifiedBank(null);
         setAddress(vendor.address || '');
         setCategory(vendor.category || 'groceries');
         setDrugLicenseNo(vendor.drug_license_no || '');
@@ -193,9 +214,39 @@ export const EditVendorModal: React.FC<Props> = ({
       setError('Please enter owner name');
       return;
     }
-    if (!bankOrUpi.trim()) {
-      setError('Please enter payment UPI ID');
+    if (!validatePanNumber(panNumber)) {
+      setError('Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F)');
       return;
+    }
+    if (!validateAadhaarNumber(aadhaarNumber)) {
+      setError('Please enter a valid 12-digit Aadhaar Card number');
+      return;
+    }
+    const cleanAc = accountNumber.replace(/\D/g, '');
+    const cleanConfirmAc = confirmAccountNumber.replace(/\D/g, '');
+    const cleanIfsc = ifscCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (isEditingBank) {
+      if (!ACCOUNT_REGEX.test(cleanAc)) {
+        setError('Please enter a valid Bank Account Number (9 to 18 digits)');
+        return;
+      }
+      if (cleanAc !== cleanConfirmAc) {
+        setError('Account Number and Confirm Account Number do not match');
+        return;
+      }
+      if (!IFSC_REGEX.test(cleanIfsc)) {
+        setError('Please enter a valid 11-character IFSC Code');
+        return;
+      }
+      if (
+        !verifiedBank ||
+        !verifiedBank.verified ||
+        verifiedBank.accountNumber !== cleanAc ||
+        verifiedBank.ifscCode !== cleanIfsc
+      ) {
+        setError('Please verify and confirm the Bank Account details before saving');
+        return;
+      }
     }
     if (hasMedicineCategory && drugLicenseNo.trim().length < 3) {
       setError('Please enter a valid Drug License No. for your Medical Store');
@@ -214,10 +265,25 @@ export const EditVendorModal: React.FC<Props> = ({
     try {
       setIsSaving(true);
       setError('');
+      const cleanPan = panNumber.trim().toUpperCase();
+      const cleanAadhaar = aadhaarNumber.replace(/\D/g, '');
       const res = await dusmintApi.updateVendorProfile(vendor.id, {
         shopName: shopName.trim(),
         ownerName: ownerName.trim(),
-        bankOrUpi: bankOrUpi.trim(),
+        panNumber: cleanPan,
+        aadhaarNumber: cleanAadhaar,
+        ...(isEditingBank && verifiedBank
+          ? {
+              accountNumber: verifiedBank.accountNumber,
+              ifscCode: verifiedBank.ifscCode,
+              bankName: verifiedBank.bankName,
+              branchName: verifiedBank.branchName,
+              accountHolderName: verifiedBank.accountHolderName,
+              bankVerified: verifiedBank.verified,
+              razorpayContactId: verifiedBank.razorpayContactId,
+              razorpayFundAccountId: verifiedBank.razorpayFundAccountId,
+            }
+          : {}),
         category,
         address: address.trim() || undefined,
         shopPhotoUrls: photoUri ? [photoUri] : undefined,
@@ -246,7 +312,29 @@ export const EditVendorModal: React.FC<Props> = ({
         ...(res.vendor || {}),
         name: shopName.trim(),
         owner_name: ownerName.trim(),
-        bank_or_upi: bankOrUpi.trim(),
+        pan_number: res.vendor?.pan_number ?? cleanPan,
+        aadhaar_number: res.vendor?.aadhaar_number ?? cleanAadhaar,
+        aadhaar_masked:
+          res.vendor?.aadhaar_masked ?? `XXXX XXXX ${cleanAadhaar.slice(-4)}`,
+        ...(isEditingBank && verifiedBank
+          ? {
+              bank_name: res.vendor?.bank_name ?? verifiedBank.bankName,
+              branch_name: res.vendor?.branch_name ?? verifiedBank.branchName,
+              ifsc_code: res.vendor?.ifsc_code ?? verifiedBank.ifscCode,
+              account_holder_name:
+                res.vendor?.account_holder_name ?? verifiedBank.accountHolderName,
+              bank_account_last4:
+                res.vendor?.bank_account_last4 ?? verifiedBank.accountNumber.slice(-4),
+              bank_account_masked:
+                res.vendor?.bank_account_masked ??
+                `•••• ${verifiedBank.accountNumber.slice(-4)}`,
+              bank_verified: res.vendor?.bank_verified ?? verifiedBank.verified,
+              bank_or_upi:
+                res.vendor?.bank_or_upi ??
+                `${verifiedBank.bankName} •••• ${verifiedBank.accountNumber.slice(-4)}`,
+              payout_mode: 'bank',
+            }
+          : {}),
         category,
         address: address.trim() || vendor.address,
         shop_photo_urls: persistedPhotos,
@@ -355,6 +443,39 @@ export const EditVendorModal: React.FC<Props> = ({
                 />
               </View>
 
+              {/* Owner KYC: PAN & Aadhaar */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>PAN Card Number *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={panNumber}
+                  onChangeText={(t) => {
+                    setPanNumber(t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10));
+                    setError('');
+                  }}
+                  placeholder="e.g. ABCDE1234F"
+                  placeholderTextColor="#94A3B8"
+                  autoCapitalize="characters"
+                  maxLength={10}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Aadhaar Card Number *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={aadhaarNumber}
+                  onChangeText={(t) => {
+                    setAadhaarNumber(t.replace(/\D/g, '').slice(0, 12));
+                    setError('');
+                  }}
+                  placeholder="12-digit Aadhaar number"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="number-pad"
+                  maxLength={12}
+                />
+              </View>
+
               {/* Shop Address */}
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Shop Address</Text>
@@ -441,23 +562,66 @@ export const EditVendorModal: React.FC<Props> = ({
                 />
               )}
 
-              {/* UPI ID */}
+              {/* Payout & Bank Account */}
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Payment UPI ID</Text>
-                <TextInput
-                  style={styles.input}
-                  value={bankOrUpi}
-                  onChangeText={(t) => {
-                    setBankOrUpi(t);
-                    setError('');
-                  }}
-                  placeholder="e.g. sumit@okhdfcbank"
-                  placeholderTextColor="#94A3B8"
-                  autoCapitalize="none"
-                />
-                <Text style={styles.fieldHint}>
-                  Daily sales payouts will be transferred directly to this UPI account.
-                </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <Text style={[styles.label, { marginBottom: 0 }]}>Payout & Bank Account *</Text>
+                  {isEditingBank && Boolean(vendor?.bank_account_last4 && vendor?.ifsc_code) && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setIsEditingBank(false);
+                        setError('');
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, color: '#047A36', fontFamily: 'PlusJakartaSans-Medium' }}>
+                        Keep Current
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {!isEditingBank && vendor?.bank_account_last4 ? (
+                  <View style={styles.linkedBankCard}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.linkedBankTitle}>
+                        {vendor.bank_name || 'Bank Account'} ({vendor.bank_account_masked || `•••• ${vendor.bank_account_last4}`})
+                      </Text>
+                      <Text style={styles.linkedBankSub}>
+                        IFSC: {vendor.ifsc_code || '—'} • {vendor.account_holder_name || ownerName || 'Verified'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.changeBankBtn}
+                      onPress={() => setIsEditingBank(true)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.changeBankBtnText}>Change</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <BankAccountFields
+                    ownerName={ownerName}
+                    phone={vendor?.owner_phone}
+                    vendorId={vendor?.id}
+                    accountNumber={accountNumber}
+                    onChangeAccountNumber={(val) => {
+                      setAccountNumber(val);
+                      setError('');
+                    }}
+                    confirmAccountNumber={confirmAccountNumber}
+                    onChangeConfirmAccountNumber={(val) => {
+                      setConfirmAccountNumber(val);
+                      setError('');
+                    }}
+                    ifscCode={ifscCode}
+                    onChangeIfscCode={(val) => {
+                      setIfscCode(val);
+                      setError('');
+                    }}
+                    verifiedBank={verifiedBank}
+                    onVerifiedBankChange={setVerifiedBank}
+                  />
+                )}
               </View>
 
             </ScrollView>
@@ -571,6 +735,40 @@ const styles = StyleSheet.create({
     color: '#475569',
     marginTop: 4,
     lineHeight: 18,
+  },
+  linkedBankCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  linkedBankTitle: {
+    fontSize: 14,
+    fontFamily: 'PlusJakartaSans-Medium',
+    color: '#0F172A',
+  },
+  linkedBankSub: {
+    fontSize: 12,
+    color: '#047A36',
+    marginTop: 2,
+  },
+  changeBankBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  changeBankBtnText: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans-Medium',
+    color: '#047A36',
   },
   categoryRow: {
     flexDirection: 'row',

@@ -223,7 +223,7 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
       },
       {
         id: 'opt-settlement',
-        label: 'Payment UPI Account',
+        label: 'Payout & Bank Account',
         iconName: 'card-outline',
       },
       {
