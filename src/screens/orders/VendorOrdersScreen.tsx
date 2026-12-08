@@ -123,13 +123,12 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
   // Animated sliding indicator for 3 status tabs (0: to_pack, 1: ready, 2: delivered)
   const tabAnim = useRef(new Animated.Value(0)).current;
 
-  // 1. Bind strictly to the logged-in user's own shop (never another vendor's shop)
+  // 1. Bind strictly to the logged-in user's own shop & always sync latest is_open from server on mount
   useEffect(() => {
     if (activeVendor?.id) {
       setSelectedVendorId(activeVendor.id);
-      return;
     }
-    const cleanPhone = (user?.phone || '').replace(/\D/g, '').slice(-10);
+    const cleanPhone = (user?.phone || activeVendor?.owner_phone || '').replace(/\D/g, '').slice(-10);
     if (!cleanPhone) return;
 
     dusmintApi
@@ -141,7 +140,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
         }
       })
       .catch(() => {});
-  }, [activeVendor, user?.phone]);
+  }, [user?.phone]);
 
   // 2. Fetch vendor orders & sync real earnings
   const fetchOrders = useCallback(async () => {
