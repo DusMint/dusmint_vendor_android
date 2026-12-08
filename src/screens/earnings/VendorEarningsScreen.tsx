@@ -16,7 +16,12 @@ import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { dusmintApi } from '../../api-client/client';
-import { VendorEarningsData, VendorProfileInfo } from '../../api-client/types';
+import {
+  VendorEarningsData,
+  VendorProfileInfo,
+  VendorEarningsOrderRecord,
+  VendorEarningsOrderItem,
+} from '../../api-client/types';
 import { VendorPayoutScreen } from './VendorPayoutScreen';
 import { VendorEarningsSkeleton } from '../../ui/components/SkeletonLoader';
 
@@ -70,129 +75,8 @@ function useAnimatedNumber(target: number, durationMs: number = 320): number {
   return currentVal;
 }
 
-// Completed Order Record for Order History Section
-export interface OrderItemDetail {
-  name: string;
-  qtyText: string;
-  rateText: string;
-  itemTotal: number;
-}
-
-export interface CompletedOrderRecord {
-  id: string;
-  orderCode: string;
-  dateStr: string;
-  timestamp: number;
-  payoutAmount: number;
-  status: 'Delivered' | 'Cancelled';
-  items: OrderItemDetail[];
-}
-
-const ALL_COMPLETED_ORDERS: CompletedOrderRecord[] = [
-  {
-    id: 'ord-1',
-    orderCode: '#DM-8821',
-    dateStr: 'Today, 01:15 PM',
-    timestamp: Date.now() - 2 * 60 * 60 * 1000,
-    payoutAmount: 420,
-    status: 'Delivered',
-    items: [
-      { name: 'Fresh Desi Tomato', qtyText: '2 kg', rateText: '₹25/kg', itemTotal: 50 },
-      { name: 'Indore Jyoti Potato', qtyText: '2 kg', rateText: '₹30/kg', itemTotal: 60 },
-      { name: 'Nashik Red Onion', qtyText: '1 kg', rateText: '₹35/kg', itemTotal: 35 },
-      { name: 'Fresh Chicken Curry Cut', qtyText: '1 kg', rateText: '₹275/kg', itemTotal: 275 },
-    ],
-  },
-  {
-    id: 'ord-2',
-    orderCode: '#DM-8814',
-    dateStr: 'Today, 11:30 AM',
-    timestamp: Date.now() - 4 * 60 * 60 * 1000,
-    payoutAmount: 310,
-    status: 'Delivered',
-    items: [
-      { name: 'Shimla Royal Apple', qtyText: '1 kg', rateText: '₹160/kg', itemTotal: 160 },
-      { name: 'Fresh Malai Paneer', qtyText: '500 g', rateText: '₹300/kg', itemTotal: 150 },
-    ],
-  },
-  {
-    id: 'ord-3',
-    orderCode: '#DM-8790',
-    dateStr: 'Yesterday, 07:15 PM',
-    timestamp: Date.now() - 1 * 24 * 60 * 60 * 1000,
-    payoutAmount: 540,
-    status: 'Delivered',
-    items: [
-      { name: 'Indore Jyoti Potato', qtyText: '2 kg', rateText: '₹30/kg', itemTotal: 60 },
-      { name: 'Nashik Red Onion', qtyText: '2 kg', rateText: '₹35/kg', itemTotal: 70 },
-      { name: 'Farm Fresh White Eggs', qtyText: '12 pcs', rateText: '₹7/pc', itemTotal: 84 },
-      { name: 'Fresh Desi Ghee', qtyText: '500 ml', rateText: '₹652/L', itemTotal: 326 },
-    ],
-  },
-  {
-    id: 'ord-4',
-    orderCode: '#DM-8762',
-    dateStr: 'Yesterday, 05:40 PM',
-    timestamp: Date.now() - 1.2 * 24 * 60 * 60 * 1000,
-    payoutAmount: 185,
-    status: 'Delivered',
-    items: [
-      { name: 'Indore Jyoti Potato', qtyText: '2 kg', rateText: '₹30/kg', itemTotal: 60 },
-      { name: 'Full Cream Milk', qtyText: '1 L', rateText: '₹65/L', itemTotal: 65 },
-      { name: 'Fresh Green Chillies', qtyText: '250 g', rateText: '₹240/kg', itemTotal: 60 },
-    ],
-  },
-  {
-    id: 'ord-5',
-    orderCode: '#DM-8745',
-    dateStr: 'Yesterday, 03:20 PM',
-    timestamp: Date.now() - 1.4 * 24 * 60 * 60 * 1000,
-    payoutAmount: 0,
-    status: 'Cancelled',
-    items: [
-      { name: 'Fresh Desi Tomato', qtyText: '1 kg', rateText: '₹25/kg', itemTotal: 25 },
-      { name: 'Full Cream Milk', qtyText: '1 L', rateText: '₹65/L', itemTotal: 65 },
-    ],
-  },
-  {
-    id: 'ord-6',
-    orderCode: '#DM-8740',
-    dateStr: '28 Oct, 08:30 PM',
-    timestamp: Date.now() - 2 * 24 * 60 * 60 * 1000,
-    payoutAmount: 680,
-    status: 'Delivered',
-    items: [
-      { name: 'Robusta Banana', qtyText: '1 doz', rateText: '₹60/doz', itemTotal: 60 },
-      { name: 'Fresh Desi Tomato', qtyText: '2 kg', rateText: '₹25/kg', itemTotal: 50 },
-      { name: 'Fresh Chicken Curry Cut', qtyText: '2 kg', rateText: '₹285/kg', itemTotal: 570 },
-    ],
-  },
-  {
-    id: 'ord-7',
-    orderCode: '#DM-8715',
-    dateStr: '27 Oct, 06:10 PM',
-    timestamp: Date.now() - 3 * 24 * 60 * 60 * 1000,
-    payoutAmount: 490,
-    status: 'Delivered',
-    items: [
-      { name: 'Shimla Royal Apple', qtyText: '2 kg', rateText: '₹160/kg', itemTotal: 320 },
-      { name: 'Fresh Malai Paneer', qtyText: '500 g', rateText: '₹300/kg', itemTotal: 150 },
-      { name: 'Amul Butter', qtyText: '100 g', rateText: '₹20/pc', itemTotal: 20 },
-    ],
-  },
-  {
-    id: 'ord-8',
-    orderCode: '#DM-8692',
-    dateStr: '26 Oct, 09:00 PM',
-    timestamp: Date.now() - 4 * 24 * 60 * 60 * 1000,
-    payoutAmount: 240,
-    status: 'Delivered',
-    items: [
-      { name: 'Nashik Red Onion', qtyText: '3 kg', rateText: '₹35/kg', itemTotal: 105 },
-      { name: 'Indore Jyoti Potato', qtyText: '4.5 kg', rateText: '₹30/kg', itemTotal: 135 },
-    ],
-  },
-];
+export type OrderItemDetail = VendorEarningsOrderItem;
+export type CompletedOrderRecord = VendorEarningsOrderRecord;
 
 export const VendorEarningsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -245,48 +129,60 @@ export const VendorEarningsScreen: React.FC = () => {
 
   // Active verified UPI account
   const payoutUpi = useMemo(() => {
+    if (earningsData?.payoutVpa && earningsData.payoutVpa !== 'Not configured') {
+      return earningsData.payoutVpa;
+    }
     if (activeVendor?.bank_or_upi && activeVendor.bank_or_upi.trim().length > 0) {
       return activeVendor.bank_or_upi;
     }
     if (persistedVendor?.bank_or_upi && persistedVendor.bank_or_upi.trim().length > 0) {
       return persistedVendor.bank_or_upi;
     }
-    return 'sumit@hdfc';
-  }, [activeVendor?.bank_or_upi, persistedVendor?.bank_or_upi]);
+    return 'Not configured';
+  }, [earningsData?.payoutVpa, activeVendor?.bank_or_upi, persistedVendor?.bank_or_upi]);
 
-  // Load Vendor & Earnings
+  // Load Vendor & Live Backend Earnings for the selected range
   const loadData = useCallback(async () => {
     try {
       const currentPhone = user?.phone || activeVendor?.owner_phone || persistedVendor?.owner_phone || '';
       const userPhoneClean = currentPhone.replace(/\D/g, '').slice(-10);
 
-      if (userPhoneClean && !activeVendor) {
+      let resolvedVendorId = activeVendor?.id || persistedVendor?.id;
+      if (userPhoneClean && !resolvedVendorId) {
         try {
           const profile = await dusmintApi.getMyVendorProfile(userPhoneClean);
           if (profile) {
+            resolvedVendorId = profile.id;
             setActiveVendor(profile);
             setActiveVendorInStore(profile);
           }
         } catch {}
       }
 
-      const currentVendorId = activeVendor?.id || persistedVendor?.id;
-      const earnings = await dusmintApi.getVendorEarnings(currentVendorId);
+      const earnings = await dusmintApi.getVendorEarnings(resolvedVendorId, range);
       setEarningsData(earnings);
     } catch {
       setEarningsData({
+        range,
         todaySalesPaise: 0,
+        todayNetIncomePaise: 0,
+        todayOrdersCount: 0,
+        rangeSalesPaise: 0,
+        rangeNetIncomePaise: 0,
+        rangeOrdersCount: 0,
         commissionDeductedPaise: 0,
         netPayoutPendingPaise: 0,
+        remainingSettlementPaise: 0,
         payoutVpa: payoutUpi,
         settlementSchedule: 'Daily 09:30 PM Batch',
+        orderHistory: [],
         recentSettlements: [],
       });
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user?.phone, activeVendor, persistedVendor, payoutUpi, setActiveVendorInStore]);
+  }, [user?.phone, activeVendor?.id, activeVendor?.owner_phone, persistedVendor?.id, persistedVendor?.owner_phone, range, payoutUpi, setActiveVendorInStore]);
 
   useEffect(() => {
     loadData();
@@ -298,74 +194,30 @@ export const VendorEarningsScreen: React.FC = () => {
     loadData();
   };
 
-  const isDemoVendor = Boolean(
-    (user?.phone || activeVendor?.owner_phone || persistedVendor?.owner_phone || '')
-      .replace(/\D/g, '')
-      .endsWith('9876543210')
-  );
-
-  // Filter completed orders based on selected range (demo orders only for 9876543210)
+  // Real order history from backend for selected range
   const filteredOrders = useMemo(() => {
-    if (!isDemoVendor) {
-      return [];
-    }
-    const now = new Date();
-    if (range === 'today') {
-      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      return ALL_COMPLETED_ORDERS.filter((o) => o.timestamp >= startOfToday);
-    } else if (range === 'week') {
-      const weekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).getTime();
-      return ALL_COMPLETED_ORDERS.filter((o) => o.timestamp >= weekAgo);
-    } else if (range === 'month') {
-      const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()).getTime();
-      return ALL_COMPLETED_ORDERS.filter((o) => o.timestamp >= monthAgo);
-    }
-    return ALL_COMPLETED_ORDERS;
-  }, [range, isDemoVendor]);
+    return earningsData?.orderHistory || [];
+  }, [earningsData?.orderHistory]);
 
-  // Aggregated metrics for selected range
+  // Real aggregated metrics for selected range
   const rangeMetrics = useMemo(() => {
-    const liveToday = earningsData ? earningsData.todaySalesPaise / 100 : 0;
-    const livePending = earningsData ? earningsData.netPayoutPendingPaise / 100 : 0;
+    const netEarnedRupees = earningsData
+      ? Math.round((earningsData.rangeNetIncomePaise ?? earningsData.todayNetIncomePaise ?? 0) / 100)
+      : 0;
+    const orderCount = earningsData
+      ? (earningsData.rangeOrdersCount ?? earningsData.todayOrdersCount ?? filteredOrders.length)
+      : 0;
+    const remainingSettlement = earningsData
+      ? Math.round((earningsData.remainingSettlementPaise ?? earningsData.netPayoutPendingPaise ?? 0) / 100)
+      : 0;
 
-    if (!isDemoVendor) {
-      return {
-        amount: liveToday,
-        orderCount: 0,
-        remainingSettlement: livePending,
-        label: range === 'today' ? 'Today' : range === 'week' ? 'This Week' : 'This Month',
-      };
-    }
-
-    if (range === 'today') {
-      const amount = liveToday > 0 ? liveToday : 1240.0;
-      const orderCount = filteredOrders.length > 0 ? filteredOrders.length : 2;
-      return {
-        amount,
-        orderCount,
-        remainingSettlement: 1240.0,
-        label: 'Today',
-      };
-    } else if (range === 'week') {
-      const totalAmount = 28780.0;
-      const orderCount = 34;
-      return {
-        amount: totalAmount,
-        orderCount,
-        remainingSettlement: 3825.0,
-        label: 'This Week',
-      };
-    } else {
-      const totalAmount = 65200.0;
-      const orderCount = 138;
-      return {
-        amount: totalAmount,
-        orderCount,
-        remainingSettlement: 8450.0,
-        label: 'This Month',
-      };
-    }
-  }, [range, earningsData, filteredOrders, isDemoVendor]);
+    return {
+      amount: netEarnedRupees,
+      orderCount,
+      remainingSettlement,
+      label: range === 'today' ? 'Today' : range === 'week' ? 'This Week' : 'This Month',
+    };
+  }, [range, earningsData, filteredOrders.length]);
 
   // Comforting smooth rolling numbers (Zero blink)
   const animatedAmount = useAnimatedNumber(rangeMetrics.amount, 320);
@@ -599,6 +451,10 @@ export const VendorEarningsScreen: React.FC = () => {
         onClose={() => setIsPayoutModalOpen(false)}
         payoutUpi={payoutUpi}
         remainingSettlement={rangeMetrics.remainingSettlement}
+        recentSettlements={earningsData?.recentSettlements || []}
+        onSettlementRequested={() => {
+          loadData();
+        }}
       />
 
       {/* Cute Minimal Order Detail Dialog */}

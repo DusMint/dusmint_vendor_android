@@ -14,6 +14,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
+import { dusmintApi } from '../../api-client/client';
+import { VendorSettlementRecord } from '../../api-client/types';
 
 // Indian Currency Formatter with commas and NO decimals
 const formatRupee = (val: number): string => {
@@ -26,6 +28,7 @@ interface Props {
   onClose: () => void;
   payoutUpi: string;
   remainingSettlement: number;
+  recentSettlements?: VendorSettlementRecord[];
   onSettlementRequested?: (amount: number) => void;
 }
 
@@ -38,75 +41,42 @@ interface SettlementRecord {
   upiId: string;
 }
 
-const INITIAL_SETTLEMENTS: SettlementRecord[] = [
-  {
-    id: 'st-1',
-    dateStr: 'Yesterday, 09:30 PM',
-    amount: 5120.0,
-    refId: 'UPI-98412',
-    status: 'Credited',
-    upiId: 'sumit@hdfc',
-  },
-  {
-    id: 'st-2',
-    dateStr: '28 Oct, 09:30 PM',
-    amount: 4890.0,
-    refId: 'UPI-98103',
-    status: 'Credited',
-    upiId: 'sumit@hdfc',
-  },
-  {
-    id: 'st-3',
-    dateStr: '27 Oct, 09:30 PM',
-    amount: 3650.0,
-    refId: 'UPI-98075',
-    status: 'Credited',
-    upiId: 'sumit@hdfc',
-  },
-  {
-    id: 'st-4',
-    dateStr: '26 Oct, 09:30 PM',
-    amount: 4200.0,
-    refId: 'UPI-97992',
-    status: 'Credited',
-    upiId: 'sumit@hdfc',
-  },
-  {
-    id: 'st-5',
-    dateStr: '25 Oct, 09:30 PM',
-    amount: 5580.0,
-    refId: 'UPI-97840',
-    status: 'Credited',
-    upiId: 'sumit@hdfc',
-  },
-];
-
 export const VendorPayoutScreen: React.FC<Props> = ({
   visible,
   onClose,
   payoutUpi,
   remainingSettlement,
+  recentSettlements = [],
   onSettlementRequested,
 }) => {
   const insets = useSafeAreaInsets();
-  const user = useVendorAuthStore((s) => s.user);
   const activeVendor = useVendorAuthStore((s) => s.activeVendor);
-  const isDemoVendor = Boolean(
-    (user?.phone || activeVendor?.owner_phone || '').replace(/\D/g, '').endsWith('9876543210')
-  );
 
-  const [balance, setBalance] = useState(
-    remainingSettlement > 0 ? remainingSettlement : isDemoVendor ? 3825.0 : 0
-  );
-  const [settlementList, setSettlementList] = useState<SettlementRecord[]>(
-    isDemoVendor ? INITIAL_SETTLEMENTS : []
+  const mapServerSettlements = (rows: VendorSettlementRecord[]): SettlementRecord[] =>
+    rows.map((r, idx) => ({
+      id: r.id || `st-${idx}`,
+      dateStr: r.dateStr || r.date || 'Recent',
+      amount: Math.round((r.amountPaise || 0) / 100),
+      refId: r.refId || '',
+      status: r.status || 'Processing',
+      upiId: r.upiId || payoutUpi || 'Configured UPI',
+    }));
+
+  const [balance, setBalance] = useState(Math.max(0, remainingSettlement));
+  const [settlementList, setSettlementList] = useState<SettlementRecord[]>(() =>
+    mapServerSettlements(recentSettlements)
   );
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
   useEffect(() => {
-    setBalance(remainingSettlement > 0 ? remainingSettlement : isDemoVendor ? 3825.0 : 0);
-  }, [remainingSettlement, isDemoVendor]);
+    setBalance(Math.max(0, remainingSettlement));
+  }, [remainingSettlement]);
+
+  useEffect(() => {
+    setSettlementList(mapServerSettlements(recentSettlements));
+  }, [recentSettlements, payoutUpi]);
 
   const handleRequestPayoutPress = () => {
     try {
@@ -115,33 +85,41 @@ export const VendorPayoutScreen: React.FC<Props> = ({
     setConfirmModalVisible(true);
   };
 
-  const handleConfirmTransfer = () => {
+  const handleConfirmTransfer = async () => {
+    if (!activeVendor?.id || submitting) return;
     setConfirmModalVisible(false);
+    setSubmitting(true);
     try {
       Vibration.vibrate([10, 30, 20]);
     } catch {}
 
-    const transferAmount = balance;
-    const newRecord: SettlementRecord = {
-      id: `st-${Date.now()}`,
-      dateStr: 'Just now, Instant',
-      amount: transferAmount,
-      refId: `UPI-${Math.floor(10000 + Math.random() * 90000)}`,
-      status: 'Processing',
-      upiId: payoutUpi || 'sumit@hdfc',
-    };
-
-    setSettlementList([newRecord, ...settlementList]);
-    setBalance(0);
-
-    if (onSettlementRequested) {
-      onSettlementRequested(transferAmount);
+    try {
+      const res = await dusmintApi.requestVendorPayout(activeVendor.id, payoutUpi);
+      const transferAmount = res.totalAmountRupees || balance;
+      const newRecord: SettlementRecord = {
+        id: `st-${Date.now()}`,
+        dateStr: 'Just now, Instant',
+        amount: transferAmount,
+        refId: res.refId,
+        status: 'Processing',
+        upiId: res.upiId || payoutUpi,
+      };
+      setSettlementList((prev) => [newRecord, ...prev]);
+      setBalance(0);
+      onSettlementRequested?.(transferAmount);
+      setSuccessToast(`Payout of ${formatRupee(transferAmount)} requested to ${res.upiId}!`);
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Could not submit payout request. Please try again.';
+      setSuccessToast(msg);
+    } finally {
+      setSubmitting(false);
+      setTimeout(() => {
+        setSuccessToast(null);
+      }, 3200);
     }
-
-    setSuccessToast(`Instant payout of ${formatRupee(transferAmount)} initiated to ${payoutUpi}!`);
-    setTimeout(() => {
-      setSuccessToast(null);
-    }, 3200);
   };
 
   return (
@@ -218,39 +196,47 @@ export const VendorPayoutScreen: React.FC<Props> = ({
           </View>
 
           <View style={styles.unifiedCard}>
-            {settlementList.map((st, idx) => {
-              const isProcessing = st.status === 'Processing';
-              return (
-                <View key={st.id}>
-                  <View style={styles.settlementRow}>
-                    <View style={styles.txTopRow}>
-                      <Text style={styles.txDate}>{st.dateStr}</Text>
-                      <Text style={styles.txAmount}>+{formatRupee(st.amount)}</Text>
-                    </View>
+            {settlementList.length === 0 ? (
+              <View style={{ padding: 24, alignItems: 'center' }}>
+                <Text style={{ fontFamily: 'PlusJakartaSans-Medium', fontSize: 13.5, color: '#64748B' }}>
+                  No payout requests yet
+                </Text>
+              </View>
+            ) : (
+              settlementList.map((st, idx) => {
+                const isProcessing = st.status.toLowerCase() === 'processing';
+                return (
+                  <View key={st.id}>
+                    <View style={styles.settlementRow}>
+                      <View style={styles.txTopRow}>
+                        <Text style={styles.txDate}>{st.dateStr}</Text>
+                        <Text style={styles.txAmount}>+{formatRupee(st.amount)}</Text>
+                      </View>
 
-                    <View style={styles.txBottomRow}>
-                      <View style={styles.txUpiInfo}>
-                        <Ionicons
-                          name={isProcessing ? 'time-outline' : 'checkmark-circle'}
-                          size={15}
-                          color={isProcessing ? '#D97706' : '#047A36'}
-                          style={{ marginRight: 6 }}
-                        />
-                        <Text style={styles.txUpiText} numberOfLines={1}>
-                          Sent to {st.upiId}
-                        </Text>
-                      </View>
-                      <View style={[styles.txStatusPill, isProcessing && styles.txStatusPillProcessing]}>
-                        <Text style={[styles.txStatusText, isProcessing && styles.txStatusTextProcessing]}>
-                          {isProcessing ? 'Processing' : 'Paid'}
-                        </Text>
+                      <View style={styles.txBottomRow}>
+                        <View style={styles.txUpiInfo}>
+                          <Ionicons
+                            name={isProcessing ? 'time-outline' : 'checkmark-circle'}
+                            size={15}
+                            color={isProcessing ? '#D97706' : '#047A36'}
+                            style={{ marginRight: 6 }}
+                          />
+                          <Text style={styles.txUpiText} numberOfLines={1}>
+                            Sent to {st.upiId}
+                          </Text>
+                        </View>
+                        <View style={[styles.txStatusPill, isProcessing && styles.txStatusPillProcessing]}>
+                          <Text style={[styles.txStatusText, isProcessing && styles.txStatusTextProcessing]}>
+                            {isProcessing ? 'Processing' : 'Paid'}
+                          </Text>
+                        </View>
                       </View>
                     </View>
+                    {idx < settlementList.length - 1 && <View style={styles.rowDivider} />}
                   </View>
-                  {idx < settlementList.length - 1 && <View style={styles.rowDivider} />}
-                </View>
-              );
-            })}
+                );
+              })
+            )}
           </View>
         </ScrollView>
 
