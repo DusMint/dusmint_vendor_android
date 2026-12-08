@@ -22,6 +22,7 @@ import { VendorOptionsCard, VendorOptionItem } from './widgets/VendorOptionsCard
 import { VendorDetailSheet } from './widgets/VendorDetailSheet';
 import { VendorAppFooter } from './widgets/VendorAppFooter';
 import { EditVendorModal } from './widgets/EditVendorModal';
+import { VendorProfileHeaderSkeleton } from '../../ui/components/SkeletonLoader';
 
 interface Props {
   navigation: any;
@@ -38,6 +39,7 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
 
   const [vendors, setVendors] = useState<VendorProfileInfo[]>([]);
   const [activeVendor, setActiveVendor] = useState<VendorProfileInfo | null>(persistedVendor);
+  const [profileLoading, setProfileLoading] = useState(!persistedVendor);
   const [refreshing, setRefreshing] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
@@ -149,6 +151,7 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
     } catch (err) {
       console.warn('Failed to load vendor profile:', err);
     } finally {
+      setProfileLoading(false);
       setRefreshing(false);
     }
   }, [user?.phone, user?.id, setActiveVendorInStore, setStoreOpen]);
@@ -272,16 +275,20 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
         }
       >
         {/* 1. Header with Gradient, Dukaan info, Language Pill & 3-dot Menu */}
-        <VendorProfileHeader
-          vendor={activeVendor}
-          phone={user?.phone || activeVendor?.owner_phone || ''}
-          selectedLanguage={selectedLanguage}
-          onToggleLanguage={handleToggleLanguage}
-          onHelpPress={() => setActiveDetailOptionId('opt-support')}
-          onLogoutPress={handleLogout}
-          onEditProfilePress={() => setIsEditModalOpen(true)}
-          onSwitchStore={vendors.length > 1 ? handleSwitchStore : undefined}
-        />
+        {profileLoading && !activeVendor ? (
+          <VendorProfileHeaderSkeleton />
+        ) : (
+          <VendorProfileHeader
+            vendor={activeVendor}
+            phone={user?.phone || activeVendor?.owner_phone || ''}
+            selectedLanguage={selectedLanguage}
+            onToggleLanguage={handleToggleLanguage}
+            onHelpPress={() => setActiveDetailOptionId('opt-support')}
+            onLogoutPress={handleLogout}
+            onEditProfilePress={() => setIsEditModalOpen(true)}
+            onSwitchStore={vendors.length > 1 ? handleSwitchStore : undefined}
+          />
+        )}
 
         {/* 2. Minimalist Options List Card (Clean, no colorful badges) */}
         <VendorOptionsCard

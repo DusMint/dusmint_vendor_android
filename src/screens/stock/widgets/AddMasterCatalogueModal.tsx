@@ -20,6 +20,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { VendorStockItem } from '../../../api-client/types';
+import { CatalogueListSkeleton } from '../../../ui/components/SkeletonLoader';
 
 export type MasterCategory = 'Vegetables' | 'Fruits' | 'Meat' | 'Dairy';
 
@@ -527,12 +528,9 @@ export const AddMasterCatalogueModal: React.FC<Props> = ({
           </ScrollView>
         </View>
 
-        {/* Loading Indicator or Catalogue List */}
+        {/* Loading Skeleton or Catalogue List */}
         {!isContentReady ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#047A36" />
-            <Text style={styles.loadingText}>Loading catalogue items...</Text>
-          </View>
+          <CatalogueListSkeleton />
         ) : (
           <FlatList
             data={filteredCatalogue}

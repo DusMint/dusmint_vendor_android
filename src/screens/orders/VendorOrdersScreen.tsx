@@ -23,6 +23,7 @@ import { VendorOrderPart } from '../../api-client/types';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { subscribeVendorOrders } from '../../services/realtimeOrders';
 import { addNewOrderPushListener } from '../../services/pushNotifications';
+import { VendorOrdersSkeleton } from '../../ui/components/SkeletonLoader';
 
 // Format real-time date and time without seconds (e.g. "Mon 23 Nov, 6:54 pm")
 const formatCurrentDateTime = (date: Date): string => {
@@ -96,6 +97,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
   const [activeTab, setActiveTab] = useState<'to_pack' | 'ready' | 'delivered'>('to_pack');
   const [selectedVendorId, setSelectedVendorId] = useState<string>(activeVendor?.id || '');
   const [orders, setOrders] = useState<VendorOrderPart[]>([]);
+  const [initialLoading, setInitialLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [todayIncome, setTodayIncome] = useState<number>(0);
   const [todayOrdersCountMetric, setTodayOrdersCountMetric] = useState<number>(0);
@@ -208,6 +210,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     } catch {
       // Preserve last fetched state on transient network hiccup without injecting fake data
     } finally {
+      setInitialLoading(false);
       setRefreshing(false);
     }
   }, [activeVendor?.id, selectedVendorId]);
@@ -480,8 +483,12 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
           </View>
         </View>
 
-        {/* 1. Minimal High-Value Shopkeeper Overview */}
-        <View style={styles.dailyContextCard}>
+        {initialLoading ? (
+          <VendorOrdersSkeleton />
+        ) : (
+          <>
+            {/* 1. Minimal High-Value Shopkeeper Overview */}
+            <View style={styles.dailyContextCard}>
           {/* Top Row: Today's Income & Minimalist Break Button (Replaces Auto-settles 10 PM) */}
           <View style={styles.contextHeroRow}>
             <View>
@@ -961,6 +968,8 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
           <Ionicons name="layers-outline" size={17} color="#0F172A" style={{ marginRight: 6 }} />
           <Text style={styles.quickStockLinkText}>Update Store Stock →</Text>
         </TouchableOpacity>
+          </>
+        )}
       </ScrollView>
 
       {/* Minimal Store Break Selection Modal */}

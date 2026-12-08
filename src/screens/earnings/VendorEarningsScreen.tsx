@@ -18,6 +18,7 @@ import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { dusmintApi } from '../../api-client/client';
 import { VendorEarningsData, VendorProfileInfo } from '../../api-client/types';
 import { VendorPayoutScreen } from './VendorPayoutScreen';
+import { VendorEarningsSkeleton } from '../../ui/components/SkeletonLoader';
 
 const ITEMS_PER_PAGE = 5;
 
@@ -437,10 +438,7 @@ export const VendorEarningsScreen: React.FC = () => {
         </View>
 
         {loading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#047A36" />
-            <Text style={styles.loadingText}>Loading earnings ledger...</Text>
-          </View>
+          <VendorEarningsSkeleton />
         ) : (
           <View>
             {/* 1. Hero Earnings Card - Direct and Clean without Decimals */}

@@ -25,6 +25,7 @@ import { AddProductModal } from './widgets/AddProductModal';
 import { useVendorStockStore } from '../../state/useVendorStockStore';
 import { subscribeVendorInventory } from '../../services/realtimeInventory';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
+import { VendorStockSkeleton } from '../../ui/components/SkeletonLoader';
 
 // Categories Filter - Limited strictly to Vegetables, Fruits, Meat, Dairy
 const CATEGORIES = ['All', 'Vegetables', 'Fruits', 'Meat', 'Dairy'] as const;
@@ -1012,10 +1013,7 @@ export const VendorStockScreen: React.FC = () => {
         </View>
 
         {loading && items.length === 0 ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#047A36" />
-            <Text style={styles.loadingText}>Loading inventory...</Text>
-          </View>
+          <VendorStockSkeleton />
         ) : filteredItems.length === 0 ? (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconCircle}>
