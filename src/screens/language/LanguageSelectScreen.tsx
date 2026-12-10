@@ -75,11 +75,10 @@ export const LanguageSelectScreen: React.FC<{ navigation: any }> = ({ navigation
   // Position and size tracking for the animated gliding selection indicator
   const cardLayouts = useRef<Record<string, LayoutRect>>({});
   const [indicatorReady, setIndicatorReady] = useState(false);
+  const [indicatorSize, setIndicatorSize] = useState<{ width: number; height: number } | null>(null);
 
   const indicatorX = useRef(new Animated.Value(0)).current;
   const indicatorY = useRef(new Animated.Value(0)).current;
-  const indicatorW = useRef(new Animated.Value(0)).current;
-  const indicatorH = useRef(new Animated.Value(0)).current;
   const indicatorOpacity = useRef(new Animated.Value(0)).current;
 
   const t = TRANSLATIONS[selectedLang] || TRANSLATIONS.en;
@@ -91,13 +90,12 @@ export const LanguageSelectScreen: React.FC<{ navigation: any }> = ({ navigation
     if (id === selectedLang && !indicatorReady) {
       indicatorX.setValue(x);
       indicatorY.setValue(y);
-      indicatorW.setValue(width);
-      indicatorH.setValue(height);
+      setIndicatorSize({ width, height });
       setIndicatorReady(true);
       Animated.timing(indicatorOpacity, {
         toValue: 1,
         duration: 180,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }).start();
     }
   };
@@ -111,31 +109,17 @@ export const LanguageSelectScreen: React.FC<{ navigation: any }> = ({ navigation
       Animated.parallel([
         Animated.spring(indicatorX, {
           toValue: target.x,
-          damping: 19,
-          stiffness: 210,
-          mass: 0.75,
-          useNativeDriver: false,
+          damping: 20,
+          stiffness: 240,
+          mass: 0.7,
+          useNativeDriver: true,
         }),
         Animated.spring(indicatorY, {
           toValue: target.y,
-          damping: 19,
-          stiffness: 210,
-          mass: 0.75,
-          useNativeDriver: false,
-        }),
-        Animated.spring(indicatorW, {
-          toValue: target.width,
-          damping: 19,
-          stiffness: 210,
-          mass: 0.75,
-          useNativeDriver: false,
-        }),
-        Animated.spring(indicatorH, {
-          toValue: target.height,
-          damping: 19,
-          stiffness: 210,
-          mass: 0.75,
-          useNativeDriver: false,
+          damping: 20,
+          stiffness: 240,
+          mass: 0.7,
+          useNativeDriver: true,
         }),
       ]).start();
     }
@@ -168,11 +152,12 @@ export const LanguageSelectScreen: React.FC<{ navigation: any }> = ({ navigation
             style={[
               styles.activeIndicator,
               {
-                left: indicatorX,
-                top: indicatorY,
-                width: indicatorW,
-                height: indicatorH,
+                left: 0,
+                top: 0,
+                width: indicatorSize?.width ?? 0,
+                height: indicatorSize?.height ?? 0,
                 opacity: indicatorOpacity,
+                transform: [{ translateX: indicatorX }, { translateY: indicatorY }],
               },
             ]}
           />
