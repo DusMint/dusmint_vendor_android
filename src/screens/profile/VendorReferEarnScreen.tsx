@@ -67,6 +67,10 @@ export const VendorReferEarnScreen: React.FC<Props> = ({ navigation }) => {
         return;
       }
       const createdTime = new Date(createdRaw).getTime();
+      if (!Number.isFinite(createdTime)) {
+        setTimeLeft({ hours: 2, minutes: 0, isFresh: true });
+        return;
+      }
       const elapsed = Date.now() - createdTime;
       if (elapsed < TWO_HOURS_MS) {
         const remaining = TWO_HOURS_MS - elapsed;
@@ -131,6 +135,13 @@ export const VendorReferEarnScreen: React.FC<Props> = ({ navigation }) => {
       {loading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color="#047A36" />
+        </View>
+      ) : !vendorId ? (
+        <View style={styles.loadingWrap}>
+          <Ionicons name="alert-circle-outline" size={40} color="#64748B" />
+          <Text style={{ marginTop: 12, fontSize: 14, color: '#475569', textAlign: 'center', paddingHorizontal: 24 }}>
+            Shop profile not loaded yet. Please complete shop onboarding or pull to refresh.
+          </Text>
         </View>
       ) : (
         <ScrollView
