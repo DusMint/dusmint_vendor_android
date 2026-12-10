@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   BackHandler,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -49,6 +50,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const { phone: routePhone, authUserId } = route.params || {};
   const user = useVendorAuthStore((s) => s.user);
   const setHasActiveVendor = useVendorAuthStore((s) => s.setHasActiveVendor);
+  const logout = useVendorAuthStore((s) => s.logout);
 
   const phone = routePhone || user?.phone || '';
 
@@ -82,6 +84,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   // UI state
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   // Step completions
   const isPanValid = validatePanNumber(panNumber);
@@ -865,12 +868,12 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
               </View>
 
               <TouchableOpacity
-                onPress={handleExitApp}
+                onPress={() => setIsLogoutModalOpen(true)}
                 style={styles.exitBtn}
                 activeOpacity={0.7}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Ionicons name="close" size={22} color="#0F172A" />
+                <Ionicons name="log-out-outline" size={20} color="#0F172A" />
               </TouchableOpacity>
             </View>
 
@@ -945,6 +948,46 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
           </ScrollView>
         </KeyboardAvoidingView>
       )}
+
+      {/* In-UI Logout Confirmation Modal */}
+      <Modal
+        visible={isLogoutModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsLogoutModalOpen(false)}
+      >
+        <View style={styles.logoutOverlay}>
+          <View style={styles.logoutCard}>
+            <View style={styles.logoutIconCircle}>
+              <Ionicons name="log-out-outline" size={24} color="#DC2626" />
+            </View>
+            <Text style={styles.logoutTitle}>Log out of DusMint?</Text>
+            <Text style={styles.logoutSubtitle}>
+              You can log back in anytime with your mobile number to continue setting up your dukaan.
+            </Text>
+            <View style={styles.logoutBtnRow}>
+              <TouchableOpacity
+                style={styles.logoutCancelBtn}
+                onPress={() => setIsLogoutModalOpen(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.logoutCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.logoutConfirmBtn}
+                onPress={() => {
+                  setIsLogoutModalOpen(false);
+                  logout();
+                  navigation.reset({ index: 0, routes: [{ name: 'VendorLogin' }] });
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.logoutConfirmText}>Log Out</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -989,6 +1032,77 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  logoutOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  logoutCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  logoutIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#FEF2F2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  logoutTitle: {
+    fontSize: 18,
+    fontFamily: 'PlusJakartaSans-Medium',
+    color: '#0F172A',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  logoutSubtitle: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 22,
+  },
+  logoutBtnRow: {
+    flexDirection: 'row',
+    gap: 12,
+    width: '100%',
+  },
+  logoutCancelBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+  },
+  logoutCancelText: {
+    fontSize: 15,
+    fontFamily: 'PlusJakartaSans-Medium',
+    color: '#0F172A',
+  },
+  logoutConfirmBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 12,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+  },
+  logoutConfirmText: {
+    fontSize: 15,
+    fontFamily: 'PlusJakartaSans-Medium',
+    color: '#FFFFFF',
   },
   progressCard: {
     backgroundColor: '#F8FAFC',

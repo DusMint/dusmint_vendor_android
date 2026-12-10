@@ -110,7 +110,8 @@ export const VendorReferEarnScreen: React.FC<Props> = ({ navigation }) => {
   const handleShareApp = async () => {
     try {
       await Share.share({
-        message: `Join DusMint Partner & sell groceries locally in minutes! Shop Referral ID: ${vendorId.slice(0, 8).toUpperCase()}`,
+        message:
+          'Join DusMint Partner & grow your shop sales locally! Download the app on Google Play: https://play.google.com/store/apps/details?id=com.dusmint.vendor&pcampaignid=web_share',
         title: 'Join DusMint Partner',
       });
     } catch {}
