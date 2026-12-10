@@ -196,6 +196,7 @@ export interface VendorProfileInfo {
   pharmacist_name?: string | null;
   is_drug_license_verified?: boolean;
   rx_enabled?: boolean;
+  created_at?: string;
 }
 
 export interface VendorOrderItem {

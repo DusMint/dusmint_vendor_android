@@ -45,6 +45,7 @@ import { VendorPackScreen } from './src/screens/orders/VendorPackScreen';
 import { VendorStockScreen } from './src/screens/stock/VendorStockScreen';
 import { VendorEarningsScreen } from './src/screens/earnings/VendorEarningsScreen';
 import { VendorProfileScreen } from './src/screens/profile/VendorProfileScreen';
+import { VendorReferEarnScreen } from './src/screens/profile/VendorReferEarnScreen';
 import { LanguageSelectScreen } from './src/screens/language/LanguageSelectScreen';
 import { VendorSplashScreen } from './src/screens/onboarding/VendorSplashScreen';
 import { VendorLoginScreen } from './src/screens/auth/VendorLoginScreen';
@@ -418,6 +419,7 @@ export default function App() {
           <Stack.Screen name="VendorOnboarding" component={VendorOnboardingScreen} />
           <Stack.Screen name="Tabs" component={VendorTabs} />
           <Stack.Screen name="VendorPack" component={VendorPackScreen} />
+          <Stack.Screen name="VendorReferEarn" component={VendorReferEarnScreen} />
         </Stack.Navigator>
         <OfflineTopBanner />
 
