@@ -185,6 +185,7 @@ export interface VendorProfileInfo {
   bank_verification_method?: string | null;
   razorpay_fund_account_id?: string | null;
   address?: string;
+  street_address?: string;
   lat?: number;
   lng?: number;
   shop_photo_urls?: string[];

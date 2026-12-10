@@ -73,6 +73,7 @@ export const EditVendorModal: React.FC<Props> = ({
   const [confirmAccountNumber, setConfirmAccountNumber] = useState('');
   const [ifscCode, setIfscCode] = useState('');
   const [verifiedBank, setVerifiedBank] = useState<BankVerificationResult | null>(null);
+  const [streetAddress, setStreetAddress] = useState('');
   const [address, setAddress] = useState('');
   const [category, setCategory] = useState('groceries');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -115,6 +116,7 @@ export const EditVendorModal: React.FC<Props> = ({
         setConfirmAccountNumber('');
         setIfscCode('');
         setVerifiedBank(null);
+        setStreetAddress(vendor.street_address || '');
         setAddress(vendor.address || '');
         setCategory(vendor.category || 'groceries');
         setDrugLicenseNo(vendor.drug_license_no || '');
@@ -285,6 +287,7 @@ export const EditVendorModal: React.FC<Props> = ({
             }
           : {}),
         category,
+        streetAddress: streetAddress.trim() || undefined,
         address: address.trim() || undefined,
         shopPhotoUrls: photoUri ? [photoUri] : undefined,
         ...(hasMedicineCategory
@@ -336,6 +339,7 @@ export const EditVendorModal: React.FC<Props> = ({
             }
           : {}),
         category,
+        street_address: streetAddress.trim() || vendor.street_address,
         address: address.trim() || vendor.address,
         shop_photo_urls: persistedPhotos,
         ...(hasMedicineCategory
@@ -476,9 +480,25 @@ export const EditVendorModal: React.FC<Props> = ({
                 />
               </View>
 
-              {/* Shop Address */}
+              {/* Manual Street Address */}
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Shop Address</Text>
+                <Text style={styles.label}>Street Address</Text>
+                <TextInput
+                  style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]}
+                  value={streetAddress}
+                  onChangeText={(t) => {
+                    setStreetAddress(t);
+                    setError('');
+                  }}
+                  placeholder="Street address"
+                  placeholderTextColor="#94A3B8"
+                  multiline
+                />
+              </View>
+
+              {/* Shop Address (Auto-Fetched) */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Fetched Location Address</Text>
                 <TextInput
                   style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]}
                   value={address}

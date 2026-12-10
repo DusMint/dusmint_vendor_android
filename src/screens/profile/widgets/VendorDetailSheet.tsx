@@ -269,7 +269,14 @@ export const VendorDetailSheet: React.FC<Props> = ({
 
             <View style={styles.infoCard}>
               <View style={styles.infoRowVertical}>
-                <Text style={styles.infoLabel}>Full Street Address</Text>
+                <Text style={styles.infoLabel}>Street Address</Text>
+                <Text style={styles.addressValue}>
+                  {vendor?.street_address || vendor?.address || 'Not provided'}
+                </Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.infoRowVertical}>
+                <Text style={styles.infoLabel}>Auto-Fetched Location Address</Text>
                 <Text style={styles.addressValue}>
                   {vendor?.address || 'Address provided during onboarding'}
                 </Text>

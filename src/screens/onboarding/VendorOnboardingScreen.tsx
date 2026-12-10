@@ -64,6 +64,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const category = selectedCategories.length > 0 ? selectedCategories.join(',') : 'vegetables_fruits';
+  const [streetAddress, setStreetAddress] = useState('');
   const [address, setAddress] = useState('');
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
@@ -90,7 +91,10 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
     !hasMedicineCategory ||
     Boolean(drugLicenseNo.trim().length >= 3 && pharmacistName.trim().length >= 2);
   const isStep2Done = Boolean(
-    shopName.trim().length >= 2 && address.trim().length >= 5 && isMedicalComplianceDone
+    shopName.trim().length >= 2 &&
+      streetAddress.trim().length >= 3 &&
+      address.trim().length >= 5 &&
+      isMedicalComplianceDone
   );
   const isStep3Done = Boolean(shopPhotoUri);
   const isStep4Done = Boolean(
@@ -212,6 +216,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         aadhaarNumber: aadhaarNumber.replace(/\D/g, ''),
         shopName: shopName.trim(),
         category,
+        streetAddress: streetAddress.trim(),
         address: address.trim(),
         lat: lat || 25.5941,
         lng: lng || 85.1376,
@@ -245,6 +250,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         owner_phone: payload.ownerPhone,
         pan_number: payload.panNumber,
         aadhaar_number: payload.aadhaarNumber,
+        street_address: payload.streetAddress,
         address: payload.address,
         bank_name: payload.bankName,
         branch_name: payload.branchName,
@@ -298,6 +304,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         owner_phone: phone,
         pan_number: panNumber.trim().toUpperCase(),
         aadhaar_number: aadhaarNumber.replace(/\D/g, ''),
+        street_address: streetAddress.trim(),
         address: address.trim(),
         bank_name: verifiedBank?.bankName || 'Bank',
         ifsc_code: verifiedBank?.ifscCode || ifscCode,
@@ -583,6 +590,21 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
             })}
           </View>
         )}
+      </View>
+
+      {/* Manual Street Address (directly below Shop Category) */}
+      <View style={styles.fieldBox}>
+        <Text style={styles.fieldLabel}>STREET ADDRESS *</Text>
+        <TextInput
+          style={[styles.textInput, styles.textArea]}
+          placeholder="Street address"
+          placeholderTextColor="#94A3B8"
+          value={streetAddress}
+          onChangeText={setStreetAddress}
+          multiline
+          numberOfLines={3}
+          autoCapitalize="words"
+        />
       </View>
 
       {/* Conditional Medical Store Verification (rendered ONLY when Medical Store is selected) */}

@@ -87,6 +87,7 @@ export class DusmintApiClient {
     aadhaarNumber: string;
     shopName: string;
     category?: string;
+    streetAddress: string;
     address: string;
     lat?: number;
     lng?: number;
@@ -345,6 +346,7 @@ export class DusmintApiClient {
       razorpayContactId?: string | null;
       razorpayFundAccountId?: string | null;
       category?: string;
+      streetAddress?: string;
       address?: string;
       shopPhotoUrls?: string[];
       drugLicenseNo?: string;
@@ -384,6 +386,7 @@ export class DusmintApiClient {
       if (payload.shopName) dbPayload.name = payload.shopName;
       if (payload.ownerName) dbPayload.owner_name = payload.ownerName;
       if (payload.category) dbPayload.category = payload.category;
+      if (payload.streetAddress !== undefined) dbPayload.street_address = payload.streetAddress;
       if (payload.address) dbPayload.address = payload.address;
       if (payload.shopPhotoUrls) dbPayload.shop_photo_urls = payload.shopPhotoUrls;
       if (payload.drugLicenseNo !== undefined) dbPayload.drug_license_no = payload.drugLicenseNo || null;
