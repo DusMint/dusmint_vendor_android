@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dusmint Partner",
     "slug": "dusmint-vendor",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dusmint-vendor",
@@ -16,7 +16,7 @@
     "android": {
       "package": "com.dusmint.vendor",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
