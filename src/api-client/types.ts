@@ -296,3 +296,40 @@ export interface VendorEarningsData {
   orderHistory?: VendorEarningsOrderRecord[];
   recentSettlements: VendorSettlementRecord[];
 }
+
+export interface VendorSubscriptionPlan {
+  id: string;
+  name: string;
+  duration_hours: number;
+  original_price: number;
+  price: number;
+  badge?: string | null;
+  discount_label?: string | null;
+  description?: string | null;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface VendorSubscriptionRecord {
+  id: string;
+  vendor_id: string;
+  plan_id?: string | null;
+  plan_name: string;
+  duration_hours: number;
+  amount_paid: number;
+  razorpay_order_id?: string | null;
+  razorpay_payment_id?: string | null;
+  status: 'pending' | 'active' | 'expired' | 'failed';
+  started_at?: string | null;
+  expires_at?: string | null;
+  created_at: string;
+}
+
+export interface VendorActiveSubscriptionResponse {
+  active: boolean;
+  subscription: VendorSubscriptionRecord | null;
+  remaining_ms?: number;
+  remaining_hours?: number;
+  remaining_minutes?: number;
+  formatted_remaining?: string;
+}

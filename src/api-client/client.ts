@@ -16,6 +16,9 @@ import {
   VendorOrderPart,
   VendorStockItem,
   VendorEarningsData,
+  VendorSubscriptionPlan,
+  VendorSubscriptionRecord,
+  VendorActiveSubscriptionResponse,
 } from './types';
 
 const SUPABASE_REST_URL = 'https://llvulxhjpyztuoorcacz.supabase.co/rest/v1';
@@ -310,9 +313,14 @@ export class DusmintApiClient {
     try {
       const res = await this.client.patch('/vendor/status', { vendorId, isOpen });
       if (res.data) return res.data;
-    } catch {}
+    } catch (err: any) {
+      // Do NOT bypass subscription gate or server validation errors via direct Supabase fallback
+      if (err?.response?.status === 402 || err?.response?.data?.error === 'SUBSCRIPTION_REQUIRED') {
+        throw err;
+      }
+    }
 
-    // Direct Supabase update fallback
+    // Direct Supabase update fallback only on network/transport failure
     try {
       await axios.patch(
         `${SUPABASE_REST_URL}/vendors?id=eq.${vendorId}`,
@@ -500,6 +508,74 @@ export class DusmintApiClient {
     const res = await this.client.post('/vendor/earnings/request-payout', {
       vendorId,
       ...(upiId ? { upiId } : {}),
+    });
+    return res.data;
+  }
+
+  // --- Vendor Subscriptions & Promo Codes ---
+  async getVendorSubscriptionPlans(): Promise<{
+    plans: VendorSubscriptionPlan[];
+    razorpay_key_id: string;
+  }> {
+    const res = await this.client.get('/vendor/subscriptions/plans');
+    return res.data;
+  }
+
+  async getVendorActiveSubscription(vendorId?: string): Promise<VendorActiveSubscriptionResponse> {
+    const res = await this.client.get('/vendor/subscriptions/active', {
+      params: vendorId ? { vendorId } : undefined,
+    });
+    return res.data;
+  }
+
+  async createVendorSubscriptionOrder(payload: {
+    vendorId?: string;
+    plan_id: string;
+    use_promo_balance?: boolean;
+  }): Promise<any> {
+    const res = await this.client.post('/vendor/subscriptions/create-order', payload);
+    return res.data;
+  }
+
+  async verifyVendorSubscriptionPayment(payload: {
+    vendorId?: string;
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }): Promise<any> {
+    const res = await this.client.post('/vendor/subscriptions/verify-payment', payload);
+    return res.data;
+  }
+
+  async checkVendorSubscriptionOrderStatus(payload: {
+    vendorId?: string;
+    order_id?: string;
+    razorpay_order_id?: string;
+  }): Promise<any> {
+    const res = await this.client.post('/vendor/subscriptions/check-order-status', payload);
+    return res.data;
+  }
+
+  async getVendorSubscriptionHistory(vendorId?: string): Promise<{
+    history: VendorSubscriptionRecord[];
+  }> {
+    const res = await this.client.get('/vendor/subscriptions/history', {
+      params: vendorId ? { vendorId } : undefined,
+    });
+    return res.data;
+  }
+
+  async getVendorPromoBalance(vendorId?: string): Promise<{ balance: number; vendor_id: string | null }> {
+    const res = await this.client.get('/vendor/promos/balance', {
+      params: vendorId ? { vendorId } : undefined,
+    });
+    return res.data;
+  }
+
+  async redeemVendorPromoCode(code: string, vendorId?: string): Promise<any> {
+    const res = await this.client.post('/vendor/promos/redeem', {
+      code,
+      ...(vendorId ? { vendorId } : {}),
     });
     return res.data;
   }

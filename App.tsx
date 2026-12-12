@@ -44,6 +44,7 @@ import { VendorOrdersScreen } from './src/screens/orders/VendorOrdersScreen';
 import { VendorPackScreen } from './src/screens/orders/VendorPackScreen';
 import { VendorStockScreen } from './src/screens/stock/VendorStockScreen';
 import { VendorEarningsScreen } from './src/screens/earnings/VendorEarningsScreen';
+import { VendorRechargeScreen } from './src/screens/recharge/VendorRechargeScreen';
 import { VendorProfileScreen } from './src/screens/profile/VendorProfileScreen';
 import { VendorReferEarnScreen } from './src/screens/profile/VendorReferEarnScreen';
 import { LanguageSelectScreen } from './src/screens/language/LanguageSelectScreen';
@@ -132,7 +133,7 @@ function CustomVendorTabBar({ state, descriptors, navigation, insets }: BottomTa
     }
   }, [isVoiceModalOpen, pulseAnim]);
 
-  // 5 slots: Slot 0 (Orders), Slot 1 (Stock), Slot 2 (Mic), Slot 3 (Earnings), Slot 4 (Profile)
+  // 5 slots: Slot 0 (Orders), Slot 1 (Stock), Slot 2 (Mic), Slot 3 (Recharge), Slot 4 (Profile)
   const numSlots = 5;
   const slotWidth = barWidth > 0 ? barWidth / numSlots : 0;
 
@@ -152,8 +153,8 @@ function CustomVendorTabBar({ state, descriptors, navigation, insets }: BottomTa
       iconName = isFocused ? 'receipt' : 'receipt-outline';
     } else if (route.name === 'VendorStock') {
       iconName = isFocused ? 'grid' : 'grid-outline';
-    } else if (route.name === 'VendorEarnings') {
-      iconName = isFocused ? 'wallet' : 'wallet-outline';
+    } else if (route.name === 'VendorRecharge') {
+      iconName = isFocused ? 'flash' : 'flash-outline';
     } else if (route.name === 'VendorProfile') {
       iconName = isFocused ? 'person' : 'person-outline';
     }
@@ -279,7 +280,7 @@ function CustomVendorTabBar({ state, descriptors, navigation, insets }: BottomTa
             <Text style={styles.micSubLabel}>Speak</Text>
           </View>
 
-          {/* Slot 3: Earnings */}
+          {/* Slot 3: Recharge */}
           {state.routes[2] && renderTabButton(state.routes[2], 2)}
 
           {/* Slot 4: Profile */}
@@ -315,9 +316,9 @@ function VendorTabs() {
         options={{ tabBarLabel: 'Stock' }}
       />
       <Tab.Screen
-        name="VendorEarnings"
-        component={VendorEarningsScreen}
-        options={{ tabBarLabel: 'Earnings' }}
+        name="VendorRecharge"
+        component={VendorRechargeScreen}
+        options={{ tabBarLabel: 'Recharge' }}
       />
       <Tab.Screen
         name="VendorProfile"
@@ -420,6 +421,7 @@ export default function App() {
           <Stack.Screen name="Tabs" component={VendorTabs} />
           <Stack.Screen name="VendorPack" component={VendorPackScreen} />
           <Stack.Screen name="VendorReferEarn" component={VendorReferEarnScreen} />
+          <Stack.Screen name="VendorEarnings" component={VendorEarningsScreen} />
         </Stack.Navigator>
         <OfflineTopBanner />
 

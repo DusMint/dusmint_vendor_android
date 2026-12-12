@@ -78,7 +78,7 @@ function useAnimatedNumber(target: number, durationMs: number = 320): number {
 export type OrderItemDetail = VendorEarningsOrderItem;
 export type CompletedOrderRecord = VendorEarningsOrderRecord;
 
-export const VendorEarningsScreen: React.FC = () => {
+export const VendorEarningsScreen: React.FC<{ navigation?: any }> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const user = useVendorAuthStore((s) => s.user);
   const persistedVendor = useVendorAuthStore((s) => s.activeVendor);
@@ -248,6 +248,18 @@ export const VendorEarningsScreen: React.FC = () => {
         </Svg>
       </View>
 
+      {/* Header matching Refer & Earn style */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => navigation?.goBack?.()}
+          style={styles.backBtn}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="arrow-back" size={24} color="#0F172A" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Earnings</Text>
+      </View>
+
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
@@ -255,9 +267,6 @@ export const VendorEarningsScreen: React.FC = () => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#047A36']} />
         }
       >
-        {/* Screen Header - Simple and Bold */}
-        <Text style={styles.screenTitle}>Earnings</Text>
-
         {/* Range Filter Segment with Smooth Animated Sliding Indicator */}
         <View style={styles.rangeFilterContainer}>
           <Animated.View
@@ -565,7 +574,22 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 6,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+  },
+  backBtn: {
+    padding: 4,
+    marginRight: 10,
+  },
+  headerTitle: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 20,
+    color: '#0F172A',
   },
   screenTitle: {
     fontFamily: 'PlusJakartaSans-Medium',

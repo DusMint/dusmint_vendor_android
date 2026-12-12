@@ -212,6 +212,11 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
   const optionsData: VendorOptionItem[] = useMemo(() => {
     return [
       {
+        id: 'opt-earnings',
+        label: 'Earnings',
+        iconName: 'wallet-outline',
+      },
+      {
         id: 'opt-refer',
         label: 'Refer & Earn (Promoter QR)',
         iconName: 'qr-code-outline',
@@ -261,6 +266,10 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
 
   // When any menu item is pressed, open its dedicated information sheet/page!
   const handleOptionPress = (option: VendorOptionItem) => {
+    if (option.id === 'opt-earnings') {
+      navigation.navigate('VendorEarnings');
+      return;
+    }
     if (option.id === 'opt-refer') {
       navigation.navigate('VendorReferEarn');
       return;
