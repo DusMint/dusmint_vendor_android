@@ -17,8 +17,9 @@ import {
   DeviceEventEmitter,
   BackHandler,
   NativeModules,
-  KeyboardAvoidingView,
+  Keyboard,
   Platform,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
@@ -33,6 +34,142 @@ import {
 } from '../../api-client/types';
 
 const ITEMS_PER_PAGE = 5;
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+const CELEBRATION_COLORS = [
+  '#047A36',
+  '#10B981',
+  '#34D399',
+  '#F59E0B',
+  '#FBBF24',
+  '#065F46',
+  '#A7F3D0',
+  '#0F172A',
+];
+
+function CelebrationRibbons() {
+  const particles = useRef(
+    Array.from({ length: 36 }).map((_, i) => {
+      const isRibbon = i % 2 === 0;
+      const angle = (i / 36) * Math.PI * 2;
+      const distance = 60 + Math.random() * (SCREEN_WIDTH * 0.42);
+      const xTarget = Math.cos(angle) * distance + (Math.random() - 0.5) * 45;
+      const yBurst = -110 - Math.random() * 190;
+      const yFall = SCREEN_HEIGHT * 0.4 + Math.random() * 220;
+      const color = CELEBRATION_COLORS[i % CELEBRATION_COLORS.length];
+      const width = isRibbon ? 5 + Math.random() * 3.5 : 6 + Math.random() * 4;
+      const height = isRibbon ? 15 + Math.random() * 14 : 6 + Math.random() * 4;
+      const rotation = Math.random() * 720 - 360;
+      const delay = Math.random() * 280;
+
+      return {
+        id: i,
+        isRibbon,
+        xTarget,
+        yBurst,
+        yFall,
+        color,
+        width,
+        height,
+        rotation,
+        delay,
+        anim: new Animated.Value(0),
+      };
+    })
+  ).current;
+
+  useEffect(() => {
+    const animations = particles.map((p) =>
+      Animated.sequence([
+        Animated.delay(p.delay),
+        Animated.timing(p.anim, {
+          toValue: 1,
+          duration: 3800,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    Animated.stagger(28, animations).start();
+  }, [particles]);
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        justifyContent: 'center',
+        alignItems: 'center',
+        zIndex: 99999,
+        elevation: 99999,
+      }}
+    >
+      {particles.map((p) => {
+        const translateX = p.anim.interpolate({
+          inputRange: [0, 0.25, 0.5, 0.75, 1],
+          outputRange: [
+            0,
+            p.xTarget * 0.7,
+            p.xTarget + Math.sin(p.id) * 20,
+            p.xTarget + Math.cos(p.id) * 28,
+            p.xTarget + Math.sin(p.id * 2) * 36,
+          ],
+        });
+
+        const translateY = p.anim.interpolate({
+          inputRange: [0, 0.25, 1],
+          outputRange: [0, p.yBurst, p.yBurst + p.yFall],
+        });
+
+        const rotate = p.anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: ['0deg', `${p.rotation}deg`],
+        });
+
+        const rotateX = p.anim.interpolate({
+          inputRange: [0, 0.25, 0.5, 0.75, 1],
+          outputRange: ['0deg', '180deg', '360deg', '540deg', '720deg'],
+        });
+
+        const opacity = p.anim.interpolate({
+          inputRange: [0, 0.05, 0.75, 1],
+          outputRange: [0, 1, 0.95, 0],
+        });
+
+        const scale = p.anim.interpolate({
+          inputRange: [0, 0.2, 0.8, 1],
+          outputRange: [0.3, 1, 1, 0.6],
+        });
+
+        return (
+          <Animated.View
+            key={p.id}
+            style={{
+              position: 'absolute',
+              width: p.width,
+              height: p.height,
+              backgroundColor: p.color,
+              borderRadius: p.isRibbon ? 3 : 2,
+              opacity,
+              transform: [
+                { translateX },
+                { translateY },
+                { rotate },
+                { rotateX },
+                { scale },
+              ],
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
 
 const FALLBACK_PLANS: VendorSubscriptionPlan[] = [
   {
@@ -226,6 +363,38 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [promoError, setPromoError] = useState<string | null>(null);
   const [redeemingPromo, setRedeemingPromo] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const promoInputRef = useRef<TextInput>(null);
+
+  const focusPromoInput = useCallback(() => {
+    setTimeout(() => {
+      promoInputRef.current?.focus();
+    }, 80);
+  }, []);
+
+  useEffect(() => {
+    if (showPromoModal) {
+      const t = setTimeout(() => {
+        promoInputRef.current?.focus();
+      }, 140);
+      return () => clearTimeout(t);
+    }
+  }, [showPromoModal]);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Descending progress bar toast (4s) — matches Ridus Recharge & Cancellation toast
   const [toast, setToast] = useState<{
@@ -240,6 +409,24 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
 
   // Highlight glow when routed from Store Online toggle
   const buttonScaleAnim = useRef(new Animated.Value(1)).current;
+
+  // Celebratory ribbons on promo applied / recharge success
+  const [celebrationKey, setCelebrationKey] = useState(0);
+  const celebrationTimerRef = useRef<any>(null);
+
+  const triggerCelebration = useCallback(() => {
+    if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+    setCelebrationKey((k) => k + 1);
+    celebrationTimerRef.current = setTimeout(() => {
+      setCelebrationKey(0);
+    }, 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+    };
+  }, []);
 
   const dismissToast = useCallback(() => {
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
@@ -294,12 +481,17 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
         fetchedPlans.some((p) => p.id === prev) ? prev : fetchedPlans[0].id
       );
 
+      const fetchedBalance = Number(balRes?.balance || 0);
+      const shouldAutoApply = fetchedBalance >= 1;
       const initialPrices: Record<string, number> = {};
       fetchedPlans.forEach((p) => {
-        initialPrices[p.id] = Math.round(p.price / 100);
+        const rawPrice = Math.round(p.price / 100);
+        const discount = shouldAutoApply ? Math.min(rawPrice, fetchedBalance) : 0;
+        initialPrices[p.id] = Math.max(0, rawPrice - discount);
       });
+      setPromoBalance(fetchedBalance);
+      setUsePromoBalance(shouldAutoApply);
       setDisplayedPrices(initialPrices);
-      setUsePromoBalance(false);
 
       if (activeRes?.active && activeRes.subscription) {
         setActiveSub(activeRes);
@@ -314,7 +506,6 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
       }
 
       setHistory(historyRes?.history || []);
-      setPromoBalance(Number(balRes?.balance || 0));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -402,12 +593,13 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
     setPaying(false);
     payingRef.current = false;
     loadData();
+    triggerCelebration();
     showToastNotice(
       'Pack Activated!',
       'Your shop pack is now live. You can toggle Online anytime.',
       'success'
     );
-  }, [loadData, showToastNotice, stopPolling]);
+  }, [loadData, showToastNotice, stopPolling, triggerCelebration]);
 
   const reconcilePaymentStatus = useCallback(async () => {
     if (hasCompletedRef.current) return true;
@@ -716,10 +908,14 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
         setShowPromoModal(false);
         setPromoCodeInput('');
         await loadData();
+        const isDeduction = res?.type === 'credit' && Number(res?.amount ?? 0) < 0;
+        if (!isDeduction) {
+          triggerCelebration();
+        }
         showToastNotice(
-          'Promo Applied!',
+          isDeduction ? 'Balance Updated' : 'Promo Applied!',
           res.message || 'Promo benefit added to your account.',
-          'success'
+          isDeduction ? 'brand' : 'success'
         );
       } else {
         setPromoError(res?.error || 'Invalid promo code.');
@@ -778,8 +974,21 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
           />
         }
       >
-        {/* Header */}
-        <Text style={styles.screenTitle}>Recharge</Text>
+        {/* Header with Top-Corner Status Badge */}
+        <View style={styles.headerRow}>
+          <Text style={styles.screenTitle}>Recharge</Text>
+          {!loading &&
+            (isPassActive ? (
+              <View style={styles.headerActivePill}>
+                <GlowingStatusDot active={true} />
+                <Text style={styles.headerActivePillText}>{liveRemaining || 'ACTIVE'}</Text>
+              </View>
+            ) : (
+              <View style={styles.offlineBadge}>
+                <Text style={styles.offlineBadgeText}>INACTIVE</Text>
+              </View>
+            ))}
+        </View>
 
         {loading ? (
           <View style={styles.loadingWrap}>
@@ -811,40 +1020,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
               </View>
             </View>
 
-            {/* 2. Active Shop Pack Status Card (Continuous Timer) */}
-            <View style={styles.card}>
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1, paddingRight: 12 }}>
-                  <View style={styles.statusHeaderRow}>
-                    <GlowingStatusDot active={isPassActive} />
-                    <Text style={styles.mutedUpperLabel}>
-                      {isPassActive ? 'ACTIVE SHOP PACK' : 'SHOP PACK STATUS'}
-                    </Text>
-                  </View>
-                  <Text style={styles.activePlanTitle} numberOfLines={1}>
-                    {isPassActive ? activeSub?.subscription?.plan_name : 'No Active Pack'}
-                  </Text>
-                  <Text style={styles.subMutedText}>
-                    {isPassActive
-                      ? 'Timer runs continuously • Toggle Online/Offline anytime'
-                      : 'Choose Daily ₹9 or Monthly ₹199 pack below to go online'}
-                  </Text>
-                </View>
-
-                {isPassActive ? (
-                  <View style={styles.remainingBadge}>
-                    <Text style={styles.remainingValue}>{liveRemaining || 'Active'}</Text>
-                    <Text style={styles.remainingSub}>REMAINING</Text>
-                  </View>
-                ) : (
-                  <View style={styles.offlineBadge}>
-                    <Text style={styles.offlineBadgeText}>INACTIVE</Text>
-                  </View>
-                )}
-              </View>
-            </View>
-
-            {/* 3. Promo Balance Toggle (Shown when usable balance >= ₹1) */}
+            {/* 2. Promo Balance Toggle (Shown when usable balance >= ₹1) */}
             {promoBalance >= 1 && (
               <View style={styles.promoApplyCard}>
                 <View style={styles.rowBetween}>
@@ -1097,9 +1273,30 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                       </Text>
                     </TouchableOpacity>
 
-                    <Text style={styles.pageIndicatorText}>
-                      Page {currentHistoryPage} of {totalHistoryPages}
-                    </Text>
+                    <View style={styles.pagePillsRow}>
+                      {Array.from({ length: Math.min(totalHistoryPages, 5) }).map((_, i) => {
+                        const pageNum =
+                          totalHistoryPages <= 5
+                            ? i + 1
+                            : Math.max(
+                                1,
+                                Math.min(totalHistoryPages - 4, currentHistoryPage - 2)
+                              ) + i;
+                        const isCurr = pageNum === currentHistoryPage;
+                        return (
+                          <TouchableOpacity
+                            key={pageNum}
+                            onPress={() => setHistoryPage(pageNum)}
+                            activeOpacity={0.8}
+                            style={[styles.pagePill, isCurr && styles.pagePillActive]}
+                          >
+                            <Text style={[styles.pagePillText, isCurr && styles.pagePillTextActive]}>
+                              {pageNum}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
 
                     <TouchableOpacity
                       activeOpacity={0.8}
@@ -1132,13 +1329,13 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
         )}
       </ScrollView>
 
-      {/* Descending Timer Floating Toast Notice */}
+      {/* Descending Timer Floating Toast Notice (positioned directly above bottom nav) */}
       {toast && (
         <Animated.View
           style={[
             styles.toastWrapper,
             {
-              bottom: insets.bottom + 84,
+              bottom: 12,
               opacity: toastOpacityAnim,
               transform: [{ translateY: toastSlideAnim }],
             },
@@ -1203,17 +1400,23 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
         </Animated.View>
       )}
 
-      {/* Apply Promo Code Modal (Positioned in upper screen above keyboard, strictly 6 alphanumeric chars) */}
+      {/* Apply Promo Code Modal (Positioned just above keyboard, strictly 6 alphanumeric chars) */}
       <Modal
         visible={showPromoModal}
         transparent
         animationType="fade"
         statusBarTranslucent
+        onShow={focusPromoInput}
         onRequestClose={() => setShowPromoModal(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={[styles.modalBackdrop, { paddingTop: Math.max(insets.top + 36, 68) }]}
+        <View
+          style={[
+            styles.modalBackdrop,
+            {
+              justifyContent: keyboardHeight > 0 ? 'flex-end' : 'center',
+              paddingBottom: keyboardHeight > 0 ? keyboardHeight + 14 : 0,
+            },
+          ]}
         >
           <View style={styles.modalCard}>
             <View style={styles.rowBetween}>
@@ -1222,27 +1425,18 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                 <Ionicons name="close" size={18} color="#475569" />
               </TouchableOpacity>
             </View>
-            <View style={styles.promoSubRow}>
-              <Text style={styles.modalSubCompact}>
-                Enter your 6-character letter &amp; number promo code.
-              </Text>
-              <Text
-                style={[
-                  styles.promoCharCount,
-                  promoCodeInput.length === 6 && { color: '#047A36' },
-                ]}
-              >
-                {promoCodeInput.length}/6
-              </Text>
-            </View>
+            <Text style={styles.modalSub}>
+              Enter your 6-character promo code.
+            </Text>
 
             <TextInput
+              ref={promoInputRef}
               value={promoCodeInput}
               onChangeText={(txt) => {
                 setPromoError(null);
                 setPromoCodeInput(txt.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
               }}
-              placeholder="E.G. DUS009"
+              placeholder="Enter your code"
               placeholderTextColor="#94A3B8"
               autoCapitalize="characters"
               autoCorrect={false}
@@ -1269,8 +1463,10 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
               )}
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
+
+      {celebrationKey > 0 && <CelebrationRibbons key={celebrationKey} />}
     </SafeAreaView>
   );
 };
@@ -1284,13 +1480,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    marginBottom: 16,
+  },
   screenTitle: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 25,
     color: '#111117',
     letterSpacing: -0.4,
-    marginTop: 16,
-    marginBottom: 16,
+  },
+  headerActivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  headerActivePillText: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 11.5,
+    color: '#047A36',
   },
   loadingWrap: {
     paddingTop: 60,
@@ -1739,6 +1956,34 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
     color: '#64748B',
+  },
+  pagePillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pagePill: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pagePillActive: {
+    backgroundColor: '#047A36',
+    borderColor: '#047A36',
+  },
+  pagePillText: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#64748B',
+  },
+  pagePillTextActive: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans-Bold',
   },
   toastWrapper: {
     position: 'absolute',
