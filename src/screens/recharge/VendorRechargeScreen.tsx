@@ -702,8 +702,12 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
   };
 
   const handleRedeemPromo = async () => {
-    const clean = promoCodeInput.trim().toUpperCase();
-    if (!clean || redeemingPromo) return;
+    const clean = promoCodeInput.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (redeemingPromo) return;
+    if (!/^[A-Z0-9]{6}$/.test(clean)) {
+      setPromoError('Enter exact 6 letters & numbers (e.g. DUS009).');
+      return;
+    }
     setPromoError(null);
     setRedeemingPromo(true);
     try {
@@ -1199,16 +1203,17 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
         </Animated.View>
       )}
 
-      {/* Apply Promo Code Modal */}
+      {/* Apply Promo Code Modal (Positioned in upper screen above keyboard, strictly 6 alphanumeric chars) */}
       <Modal
         visible={showPromoModal}
         transparent
         animationType="fade"
+        statusBarTranslucent
         onRequestClose={() => setShowPromoModal(false)}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
+          style={[styles.modalBackdrop, { paddingTop: Math.max(insets.top + 36, 68) }]}
         >
           <View style={styles.modalCard}>
             <View style={styles.rowBetween}>
@@ -1217,20 +1222,32 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                 <Ionicons name="close" size={18} color="#475569" />
               </TouchableOpacity>
             </View>
-            <Text style={styles.modalSub}>
-              Enter a DusMint Partner promo voucher to add credits or a free shop pass.
-            </Text>
+            <View style={styles.promoSubRow}>
+              <Text style={styles.modalSubCompact}>
+                Enter your 6-character letter &amp; number promo code.
+              </Text>
+              <Text
+                style={[
+                  styles.promoCharCount,
+                  promoCodeInput.length === 6 && { color: '#047A36' },
+                ]}
+              >
+                {promoCodeInput.length}/6
+              </Text>
+            </View>
 
             <TextInput
               value={promoCodeInput}
               onChangeText={(txt) => {
                 setPromoError(null);
-                setPromoCodeInput(txt.toUpperCase());
+                setPromoCodeInput(txt.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
               }}
-              placeholder="ENTER PROMO CODE"
+              placeholder="E.G. DUS009"
               placeholderTextColor="#94A3B8"
               autoCapitalize="characters"
-              maxLength={14}
+              autoCorrect={false}
+              autoFocus
+              maxLength={6}
               style={styles.promoInput}
             />
 
@@ -1238,11 +1255,11 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
 
             <TouchableOpacity
               onPress={handleRedeemPromo}
-              disabled={!promoCodeInput.trim() || redeemingPromo}
+              disabled={promoCodeInput.length !== 6 || redeemingPromo}
               activeOpacity={0.85}
               style={[
                 styles.redeemBtn,
-                (!promoCodeInput.trim() || redeemingPromo) && { opacity: 0.6 },
+                (promoCodeInput.length !== 6 || redeemingPromo) && { opacity: 0.6 },
               ]}
             >
               {redeemingPromo ? (
@@ -1779,8 +1796,8 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    paddingHorizontal: 22,
+    justifyContent: 'flex-start',
+    paddingHorizontal: 20,
   },
   modalCard: {
     backgroundColor: '#FFFFFF',
@@ -1791,6 +1808,25 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 18,
     color: '#0F172A',
+  },
+  promoSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    marginBottom: 14,
+    gap: 8,
+  },
+  modalSubCompact: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12.5,
+    color: '#64748B',
+    flex: 1,
+  },
+  promoCharCount: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 12,
+    color: '#94A3B8',
   },
   modalSub: {
     fontFamily: 'PlusJakartaSans-Medium',
@@ -1806,9 +1842,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 15,
+    fontSize: 16,
     color: '#0F172A',
-    letterSpacing: 1.2,
+    letterSpacing: 3,
     backgroundColor: '#F8FAFC',
   },
   promoErrorText: {
