@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dusmintApi } from '../../api-client/client';
+import { armGoogleSmsConsent } from '../../utils/GoogleSmsConsent';
 import { IndiaFlag } from './widgets/IndiaFlag';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -80,6 +81,7 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
     setLoading(true);
 
     const formattedPhone = `+91${phoneDigits}`;
+    armGoogleSmsConsent();
 
     try {
       await dusmintApi.sendPhoneOtp(formattedPhone);

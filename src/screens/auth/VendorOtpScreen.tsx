@@ -11,8 +11,6 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
-  Clipboard,
-  AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -20,19 +18,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { dusmintApi } from '../../api-client/client';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { OtpInputBoxes } from './widgets/OtpInputBoxes';
-import { startGoogleSmsConsent } from '../../utils/GoogleSmsConsent';
+import { startGoogleSmsConsent, armGoogleSmsConsent } from '../../utils/GoogleSmsConsent';
 
 export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ route, navigation }) => {
   const phone = route.params?.phone || '';
   const [otp, setOtp] = useState('');
   const [timer, setTimer] = useState(28);
+  const [smsAttemptKey, setSmsAttemptKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
 
   const setAuth = useVendorAuthStore((s) => s.setAuth);
   const hasVerified = useRef(false);
-  const lastCheckedOtp = useRef('');
 
   const handleVerify = useCallback(
     async (codeToVerify?: string) => {
@@ -84,7 +82,7 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
     });
 
     return () => cleanup();
-  }, [handleVerify]);
+  }, [handleVerify, smsAttemptKey]);
 
   // 2. Auto-verify as soon as 6 digits are populated
   useEffect(() => {
@@ -94,44 +92,6 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
     } else if (otp.length < 6) {
       hasVerified.current = false;
     }
-  }, [otp, loading, handleVerify]);
-
-  // 3. Passive clipboard capture if user copies code from SMS notification
-  useEffect(() => {
-    let isMounted = true;
-
-    const checkClipboardForOtp = async () => {
-      if (otp.length === 6 || loading) return;
-      try {
-        const text = await Clipboard.getString();
-        if (!isMounted || !text) return;
-        const match = text.match(/\b(\d{6})\b/);
-        if (match && match[1]) {
-          const extractedOtp = match[1];
-          if (extractedOtp !== lastCheckedOtp.current && extractedOtp !== otp) {
-            lastCheckedOtp.current = extractedOtp;
-            setOtp(extractedOtp);
-            handleVerify(extractedOtp);
-          }
-        }
-      } catch {}
-    };
-
-    checkClipboardForOtp();
-
-    const appStateSub = AppState.addEventListener('change', (nextAppState) => {
-      if (nextAppState === 'active') {
-        checkClipboardForOtp();
-      }
-    });
-
-    const interval = setInterval(checkClipboardForOtp, 1500);
-
-    return () => {
-      isMounted = false;
-      appStateSub.remove();
-      clearInterval(interval);
-    };
   }, [otp, loading, handleVerify]);
 
   // Timer countdown
@@ -150,8 +110,10 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
 
     try {
       const fullPhone = phone.startsWith('+91') ? phone : `+91${phone}`;
+      armGoogleSmsConsent();
       await dusmintApi.sendPhoneOtp(fullPhone);
       setTimer(30);
+      setSmsAttemptKey((prev) => prev + 1);
       setResending(false);
       Alert.alert('Code Sent', 'A verification code has been sent via SMS.');
     } catch {

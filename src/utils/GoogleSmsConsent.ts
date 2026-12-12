@@ -1,4 +1,4 @@
-import { NativeModules, DeviceEventEmitter, Platform } from 'react-native';
+import { NativeModules, DeviceEventEmitter, Platform, EmitterSubscription } from 'react-native';
 
 const { GoogleSmsConsent } = NativeModules;
 
@@ -7,6 +7,41 @@ export interface SmsReceivedPayload {
   otp: string;
 }
 
+let isNativeArmed = false;
+let pendingPayload: SmsReceivedPayload | null = null;
+let activeCallback: ((otp: string, fullMessage: string) => void) | null = null;
+let sharedSub: EmitterSubscription | null = null;
+
+function ensureSharedListener() {
+  if (sharedSub || Platform.OS !== 'android' || !GoogleSmsConsent) return;
+  sharedSub = DeviceEventEmitter.addListener(
+    'onSmsReceived',
+    (data: SmsReceivedPayload) => {
+      isNativeArmed = false;
+      if (!data?.otp) return;
+      if (activeCallback) {
+        activeCallback(data.otp, data.message || '');
+      } else {
+        pendingPayload = data;
+      }
+    }
+  );
+}
+
+export const armGoogleSmsConsent = (): void => {
+  if (Platform.OS !== 'android' || !GoogleSmsConsent) return;
+  pendingPayload = null;
+  ensureSharedListener();
+  isNativeArmed = true;
+  try {
+    GoogleSmsConsent.startSmsConsent().catch(() => {
+      isNativeArmed = false;
+    });
+  } catch {
+    isNativeArmed = false;
+  }
+};
+
 export const startGoogleSmsConsent = (
   onOtpReceived: (otp: string, fullMessage: string) => void
 ): (() => void) => {
@@ -14,21 +49,23 @@ export const startGoogleSmsConsent = (
     return () => {};
   }
 
-  try {
-    GoogleSmsConsent.startSmsConsent().catch(() => {});
-  } catch {}
+  activeCallback = onOtpReceived;
+  ensureSharedListener();
 
-  const subReceived = DeviceEventEmitter.addListener(
-    'onSmsReceived',
-    (data: SmsReceivedPayload) => {
-      if (data && data.otp) {
-        onOtpReceived(data.otp, data.message || '');
-      }
-    }
-  );
+  if (pendingPayload?.otp) {
+    const buffered = pendingPayload;
+    pendingPayload = null;
+    onOtpReceived(buffered.otp, buffered.message || '');
+  } else if (!isNativeArmed) {
+    armGoogleSmsConsent();
+  }
 
   return () => {
-    subReceived.remove();
+    if (activeCallback === onOtpReceived) {
+      activeCallback = null;
+    }
+    pendingPayload = null;
+    isNativeArmed = false;
     try {
       GoogleSmsConsent.stopSmsConsent().catch(() => {});
     } catch {}
