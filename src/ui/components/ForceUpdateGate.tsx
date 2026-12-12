@@ -110,25 +110,25 @@ export function ForceUpdateGate() {
           />
         </View>
 
-        <View style={styles.badgeContainer}>
-          <Ionicons name="sparkles" size={14} color="#047A36" />
-          <Text style={styles.badgeText}>NEW UPDATE AVAILABLE</Text>
+        <Text style={styles.title}>Update Required</Text>
+        <Text style={styles.titleHi}>नया अपडेट उपलब्ध है</Text>
+
+        <View style={styles.copyBlock}>
+          <Text style={styles.message}>
+            Please update DusMint Partner to get new orders.
+          </Text>
+          <Text style={styles.messageHi}>
+            नए ऑर्डर पाने के लिए कृपया ऐप अपडेट करें।
+          </Text>
         </View>
-
-        <Text style={styles.title}>{config?.title || 'Update Required'}</Text>
-
-        <Text style={styles.message}>
-          {config?.message ||
-            'A new version of DusMint Partner is available with important improvements. Please update from Google Play Store to continue receiving orders.'}
-        </Text>
 
         <TouchableOpacity
           style={styles.updateButton}
           onPress={handleUpdatePress}
           activeOpacity={0.85}
         >
-          <Ionicons name="logo-google-playstore" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-          <Text style={styles.updateButtonText}>Update Now</Text>
+          <Ionicons name="logo-google-playstore" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+          <Text style={styles.updateButtonText}>Update Now  •  अभी अपडेट करें</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -138,7 +138,7 @@ export function ForceUpdateGate() {
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -147,67 +147,71 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 350,
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
-    padding: 28,
+    paddingVertical: 26,
+    paddingHorizontal: 22,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.25,
-    shadowRadius: 24,
+    shadowRadius: 20,
     elevation: 16,
   },
   iconContainer: {
-    width: 84,
-    height: 84,
-    borderRadius: 22,
-    backgroundColor: '#ECFDF5',
+    width: 68,
+    height: 68,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 10,
-    marginBottom: 16,
+    padding: 6,
+    marginBottom: 14,
+    overflow: 'hidden',
   },
   logoImage: {
     width: '100%',
     height: '100%',
   },
-  badgeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-    marginBottom: 12,
-    gap: 6,
-  },
-  badgeText: {
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 11,
-    color: '#047A36',
-    letterSpacing: 0.5,
-  },
   title: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 22,
+    fontSize: 20,
     color: '#0F172A',
-    marginBottom: 10,
+    marginBottom: 2,
     textAlign: 'center',
   },
+  titleHi: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 13,
+    color: '#047A36',
+    marginBottom: 14,
+    textAlign: 'center',
+  },
+  copyBlock: {
+    alignItems: 'center',
+    marginBottom: 22,
+    gap: 6,
+  },
   message: {
-    fontFamily: 'PlusJakartaSans-Regular',
+    fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
     color: '#475569',
     textAlign: 'center',
-    lineHeight: 21,
-    marginBottom: 24,
+    lineHeight: 20,
+  },
+  messageHi: {
+    fontFamily: 'PlusJakartaSans-Regular',
+    fontSize: 13.5,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
   },
   updateButton: {
     width: '100%',
-    height: 50,
+    height: 48,
     borderRadius: 14,
     backgroundColor: '#047A36',
     flexDirection: 'row',
@@ -216,7 +220,7 @@ const styles = StyleSheet.create({
   },
   updateButtonText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 16,
+    fontSize: 14.5,
     color: '#FFFFFF',
   },
 });
