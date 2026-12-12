@@ -56,6 +56,7 @@ import { VendorVoiceModal } from './src/screens/voice/VendorVoiceModal';
 import { useVendorAuthStore } from './src/state/useVendorAuthStore';
 import { initVendorNetworkMonitoring } from './src/state/useVendorNetworkStore';
 import { OfflineTopBanner } from './src/ui/components/OfflineTopBanner';
+import { ForceUpdateGate } from './src/ui/components/ForceUpdateGate';
 import {
   registerVendorBackgroundMessageHandler,
   registerVendorPushToken,
@@ -424,6 +425,7 @@ export default function App() {
           <Stack.Screen name="VendorEarnings" component={VendorEarningsScreen} />
         </Stack.Navigator>
         <OfflineTopBanner />
+        <ForceUpdateGate />
 
         {/* Global Shop Deleted / Number Blocked Popup */}
         <Modal
