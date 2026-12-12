@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 const NATIVE_CONSTANTS = NativeModules?.InAppUpdate?.getConstants?.();
 const LOCAL_VERSION_CODE =
-  Number(NATIVE_CONSTANTS?.versionCode) || Constants.expoConfig?.android?.versionCode || 9;
+  Number(NATIVE_CONSTANTS?.versionCode) || Constants.expoConfig?.android?.versionCode || 10;
 
 interface VersionConfig {
   app: string;
