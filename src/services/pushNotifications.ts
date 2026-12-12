@@ -21,7 +21,10 @@ export function emitNewOrderPushSignal(data?: Record<string, string>) {
   });
 }
 
-function getFirebaseMessaging(): any | null {
+function getFirebaseMessagingModule(): {
+  mod: any;
+  instance: any;
+} | null {
   try {
     // Guard against older native binaries that don't include RNFBApp/RNFBMessaging yet
     if (!NativeModules?.RNFBAppModule || !NativeModules?.RNFBMessagingModule) {
@@ -29,7 +32,15 @@ function getFirebaseMessaging(): any | null {
     }
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const mod = require('@react-native-firebase/messaging');
-    return mod?.default || mod;
+    if (typeof mod?.getMessaging === 'function') {
+      const instance = mod.getMessaging();
+      return { mod, instance };
+    }
+    const legacyFn = mod?.default || mod;
+    if (typeof legacyFn === 'function') {
+      return { mod: null, instance: legacyFn() };
+    }
+    return null;
   } catch {
     return null;
   }
@@ -82,15 +93,20 @@ let backgroundRegistered = false;
 export function registerVendorBackgroundMessageHandler() {
   if (backgroundRegistered) return;
   backgroundRegistered = true;
-  const messaging = getFirebaseMessaging();
-  if (!messaging) return;
+  const fb = getFirebaseMessagingModule();
+  if (!fb) return;
   try {
-    messaging().setBackgroundMessageHandler(async (remoteMessage: any) => {
+    const handler = async (remoteMessage: any) => {
       const data = remoteMessage?.data || {};
       if (data.type === 'dusmint_new_order') {
         emitNewOrderPushSignal(data);
       }
-    });
+    };
+    if (fb.mod?.setBackgroundMessageHandler) {
+      fb.mod.setBackgroundMessageHandler(fb.instance, handler);
+    } else {
+      fb.instance.setBackgroundMessageHandler(handler);
+    }
   } catch {}
 }
 
@@ -99,7 +115,7 @@ export async function registerVendorPushToken(
   vendorId?: string | null
 ): Promise<void> {
   if (!authToken) return;
-  const messaging = getFirebaseMessaging();
+  const fb = getFirebaseMessagingModule();
   const Notifications = getExpoNotifications();
 
   try {
@@ -114,10 +130,17 @@ export async function registerVendorPushToken(
       await Notifications.requestPermissionsAsync().catch(() => {});
     }
 
-    if (!messaging) return;
+    if (!fb) return;
 
-    await messaging().requestPermission().catch(() => {});
-    const fcmToken: string | null = await messaging().getToken().catch(() => null);
+    await (
+      fb.mod?.requestPermission
+        ? fb.mod.requestPermission(fb.instance)
+        : fb.instance.requestPermission()
+    ).catch(() => {});
+
+    const fcmToken: string | null = await (
+      fb.mod?.getToken ? fb.mod.getToken(fb.instance) : fb.instance.getToken()
+    ).catch(() => null);
     if (!fcmToken) return;
 
     await dusmintApi.registerPushToken(
@@ -127,10 +150,16 @@ export async function registerVendorPushToken(
       vendorId || undefined
     );
 
-    await messaging().subscribeToTopic('all_users').catch(() => {});
-    await messaging().subscribeToTopic('dusmint_partners').catch(() => {});
+    const subscribe = (topic: string) =>
+      (fb.mod?.subscribeToTopic
+        ? fb.mod.subscribeToTopic(fb.instance, topic)
+        : fb.instance.subscribeToTopic(topic)
+      ).catch(() => {});
+
+    await subscribe('all_users');
+    await subscribe('dusmint_partners');
     if (vendorId) {
-      await messaging().subscribeToTopic(`vendor_${vendorId}`).catch(() => {});
+      await subscribe(`vendor_${vendorId}`);
     }
   } catch (err) {
     console.warn('[VendorPush] Registration failed:', err);
@@ -138,13 +167,13 @@ export async function registerVendorPushToken(
 }
 
 export function attachVendorPushListeners(onOpenOrders?: () => void): () => void {
-  const messaging = getFirebaseMessaging();
+  const fb = getFirebaseMessagingModule();
   const Notifications = getExpoNotifications();
   const cleanups: Array<() => void> = [];
 
-  if (messaging) {
+  if (fb) {
     try {
-      const unsubOnMessage = messaging().onMessage(async (remoteMessage: any) => {
+      const handleMsg = async (remoteMessage: any) => {
         const data = (remoteMessage?.data || {}) as Record<string, string>;
         const title = remoteMessage?.notification?.title || 'New Order Received';
         const body = remoteMessage?.notification?.body || 'Tap to view & pack order.';
@@ -156,7 +185,6 @@ export function attachVendorPushListeners(onOpenOrders?: () => void): () => void
           emitNewOrderPushSignal(data);
         }
 
-        // Present local foreground banner using the same channel
         if (Notifications?.scheduleNotificationAsync) {
           await Notifications.scheduleNotificationAsync({
             content: {
@@ -168,19 +196,27 @@ export function attachVendorPushListeners(onOpenOrders?: () => void): () => void
             trigger: null,
           }).catch(() => {});
         }
-      });
+      };
+
+      const unsubOnMessage = fb.mod?.onMessage
+        ? fb.mod.onMessage(fb.instance, handleMsg)
+        : fb.instance.onMessage(handleMsg);
       cleanups.push(unsubOnMessage);
 
-      const unsubOpened = messaging().onNotificationOpenedApp((remoteMessage: any) => {
+      const handleOpened = (remoteMessage: any) => {
         const data = remoteMessage?.data || {};
         if (data.type === 'dusmint_new_order') {
           emitNewOrderPushSignal(data);
           onOpenOrders?.();
         }
-      });
+      };
+
+      const unsubOpened = fb.mod?.onNotificationOpenedApp
+        ? fb.mod.onNotificationOpenedApp(fb.instance, handleOpened)
+        : fb.instance.onNotificationOpenedApp(handleOpened);
       cleanups.push(unsubOpened);
 
-      const unsubRefresh = messaging().onTokenRefresh(async (newToken: string) => {
+      const handleRefresh = async (newToken: string) => {
         try {
           await dusmintApi.registerPushToken(
             newToken,
@@ -188,11 +224,18 @@ export function attachVendorPushListeners(onOpenOrders?: () => void): () => void
             'dusmint_vendor'
           );
         } catch {}
-      });
+      };
+
+      const unsubRefresh = fb.mod?.onTokenRefresh
+        ? fb.mod.onTokenRefresh(fb.instance, handleRefresh)
+        : fb.instance.onTokenRefresh(handleRefresh);
       cleanups.push(unsubRefresh);
 
-      messaging()
-        .getInitialNotification()
+      const initialPromise = fb.mod?.getInitialNotification
+        ? fb.mod.getInitialNotification(fb.instance)
+        : fb.instance.getInitialNotification();
+
+      initialPromise
         .then((remoteMessage: any) => {
           const data = remoteMessage?.data || {};
           if (data.type === 'dusmint_new_order') {

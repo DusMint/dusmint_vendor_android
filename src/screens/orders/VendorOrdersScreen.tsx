@@ -14,15 +14,18 @@ import {
   Platform,
   Linking,
   ActivityIndicator,
+  AppState,
+  PermissionsAndroid,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { dusmintApi } from '../../api-client/client';
 import { VendorOrderPart } from '../../api-client/types';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { subscribeVendorOrders } from '../../services/realtimeOrders';
-import { addNewOrderPushListener } from '../../services/pushNotifications';
+import { addNewOrderPushListener, registerVendorPushToken } from '../../services/pushNotifications';
 import { VendorOrdersSkeleton } from '../../ui/components/SkeletonLoader';
 
 // Format real-time date and time without seconds (e.g. "Mon 23 Nov, 6:54 pm")
@@ -107,6 +110,92 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
   const [showBreakModal, setShowBreakModal] = useState<boolean>(false);
   const [currentDateTime, setCurrentDateTime] = useState<string>(() => formatCurrentDateTime(new Date()));
   const previousOrderCountRef = useRef<number>(0);
+
+  // Notification permission banner state & active subscription cache
+  const [notifDenied, setNotifDenied] = useState<boolean>(false);
+  const [notifPromptCount, setNotifPromptCount] = useState<number>(0);
+  const hasActivePackRef = useRef<boolean | null>(null);
+  const token = useVendorAuthStore((s) => s.token);
+
+  const checkNotificationPermission = useCallback(async () => {
+    try {
+      let granted = true;
+      if (Platform.OS === 'android' && Platform.Version >= 33) {
+        granted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+      }
+      if (granted) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const Notifications = require('expo-notifications');
+          if (Notifications?.getPermissionsAsync) {
+            const perms = await Notifications.getPermissionsAsync();
+            granted = perms?.granted === true || perms?.status === 'granted';
+          }
+        } catch {}
+      }
+      setNotifDenied(!granted);
+      if (granted) {
+        setNotifPromptCount(0);
+      }
+    } catch {}
+  }, []);
+
+  const refreshSubscriptionStatus = useCallback(async () => {
+    const vid = activeVendor?.id || selectedVendorId;
+    if (!vid) return;
+    try {
+      const res = await dusmintApi.getVendorActiveSubscription(vid);
+      hasActivePackRef.current = Boolean(res?.active);
+    } catch {}
+  }, [activeVendor?.id, selectedVendorId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      checkNotificationPermission();
+      refreshSubscriptionStatus();
+    }, [checkNotificationPermission, refreshSubscriptionStatus])
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        checkNotificationPermission();
+        refreshSubscriptionStatus();
+      }
+    });
+    return () => sub.remove();
+  }, [checkNotificationPermission, refreshSubscriptionStatus]);
+
+  const handleTurnOnNotifications = async () => {
+    const nextAttempt = notifPromptCount + 1;
+    setNotifPromptCount(nextAttempt);
+
+    if (notifPromptCount === 0) {
+      try {
+        let granted = false;
+        if (Platform.OS === 'android' && Platform.Version >= 33) {
+          const result = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+          );
+          granted = result === PermissionsAndroid.RESULTS.GRANTED;
+        } else {
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const Notifications = require('expo-notifications');
+          const res = await Notifications?.requestPermissionsAsync?.();
+          granted = res?.granted === true || res?.status === 'granted';
+        }
+
+        if (granted) {
+          setNotifDenied(false);
+          setNotifPromptCount(0);
+          registerVendorPushToken(token, activeVendor?.id || selectedVendorId).catch(() => {});
+          return;
+        }
+      } catch {}
+    }
+
+    Linking.openSettings().catch(() => {});
+  };
 
   // Check store break status
   const isOnBreak = Boolean(breakUntil && Date.now() < breakUntil);
@@ -345,18 +434,40 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     }).start();
   }, [isStoreOpen, switchAnim]);
 
-  // Store status toggle handler (Synchronized globally with rollback on failure)
-  const handleToggleStoreStatus = () => {
+  // Store status toggle handler (requires active Daily/Monthly pack to go Online; Offline never pauses pack timer)
+  const handleToggleStoreStatus = async () => {
     const nextState = !isStoreOpen;
+    const targetId = activeVendor?.id || selectedVendorId;
+
+    if (nextState === true && targetId) {
+      if (hasActivePackRef.current !== true) {
+        const subCheck = await dusmintApi.getVendorActiveSubscription(targetId).catch(() => null);
+        const isActive = Boolean(subCheck?.active);
+        hasActivePackRef.current = isActive;
+        if (!isActive) {
+          try {
+            Vibration.vibrate(25);
+          } catch {}
+          navigation.navigate('VendorRecharge', { showRechargeRequired: true });
+          return;
+        }
+      }
+    }
+
     setStoreOpen(nextState);
     try {
       Vibration.vibrate(20);
     } catch {}
-    const targetId = activeVendor?.id || selectedVendorId;
+
     if (targetId) {
-      dusmintApi.toggleVendorStatus(targetId, nextState).catch(() => {
+      dusmintApi.toggleVendorStatus(targetId, nextState).catch((err: any) => {
         setStoreOpen(!nextState);
-        Alert.alert('Status Update Failed', 'Could not update store status. Please try again.');
+        if (err?.response?.status === 402 || err?.response?.data?.error === 'SUBSCRIPTION_REQUIRED') {
+          hasActivePackRef.current = false;
+          navigation.navigate('VendorRecharge', { showRechargeRequired: true });
+        } else {
+          Alert.alert('Status Update Failed', 'Could not update store status. Please try again.');
+        }
       });
     }
   };
@@ -472,6 +583,24 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#047A36']} />}
       >
+        {notifDenied && (
+          <TouchableOpacity
+            onPress={handleTurnOnNotifications}
+            activeOpacity={0.85}
+            style={styles.notifPermBar}
+          >
+            <View style={styles.notifPermLeft}>
+              <Ionicons name="notifications-off-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.notifPermText} numberOfLines={1}>
+                {notifPromptCount >= 1
+                  ? 'Open Settings to turn on notifications'
+                  : 'Turn on notifications to never miss an order'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
+          </TouchableOpacity>
+        )}
+
         {/* Screen Header - Simple Title on Left, Closed Label + Real-Time Date & Time on Right */}
         <View style={styles.headerRow}>
           <Text style={styles.screenTitle}>Orders</Text>
@@ -1064,6 +1193,29 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 10,
+  },
+  notifPermBar: {
+    backgroundColor: '#065F46',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  notifPermLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 8,
+    paddingRight: 8,
+  },
+  notifPermText: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12.5,
+    color: '#FFFFFF',
+    flexShrink: 1,
   },
   headerRow: {
     flexDirection: 'row',

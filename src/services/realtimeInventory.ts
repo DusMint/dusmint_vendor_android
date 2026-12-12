@@ -13,6 +13,13 @@ export interface InventoryChangeEvent {
   item: Record<string, any>;
 }
 
+function safeSocketSend(socket: WebSocket | null, payload: Record<string, unknown>) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  try {
+    socket.send(JSON.stringify(payload));
+  } catch {}
+}
+
 /**
  * Lightweight, zero-dependency Supabase Realtime subscriber over native WebSocket.
  * Connects only while subscribed in foreground and pauses on background to minimize
@@ -47,14 +54,15 @@ export function subscribeVendorInventory(
 
   const disconnect = () => {
     clearTimers();
-    if (ws) {
+    const target = ws;
+    ws = null;
+    if (target) {
+      safeSocketSend(target, { topic, event: 'phx_leave', payload: {}, ref: String(refCounter++) });
       try {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ topic, event: 'phx_leave', payload: {}, ref: String(refCounter++) }));
+        if (target.readyState === WebSocket.OPEN || target.readyState === WebSocket.CONNECTING) {
+          target.close();
         }
-        ws.close();
       } catch {}
-      ws = null;
     }
   };
 
@@ -63,32 +71,28 @@ export function subscribeVendorInventory(
     disconnect();
 
     try {
-      ws = new WebSocket(`${SUPABASE_REALTIME_URL}?apikey=${SUPABASE_ANON_KEY}&vsn=1.0.0`);
+      const socket = new WebSocket(`${SUPABASE_REALTIME_URL}?apikey=${SUPABASE_ANON_KEY}&vsn=1.0.0`);
+      ws = socket;
 
-      ws.onopen = () => {
-        if (closedByCaller || !ws) return;
+      socket.onopen = () => {
+        if (closedByCaller || ws !== socket || socket.readyState !== WebSocket.OPEN) return;
         backoffMs = 2000;
 
-        ws.send(
-          JSON.stringify({
-            topic,
-            event: 'phx_join',
-            payload: { config: { broadcast: { self: false } } },
-            ref: String(refCounter++),
-          })
-        );
+        safeSocketSend(socket, {
+          topic,
+          event: 'phx_join',
+          payload: { config: { broadcast: { self: false } } },
+          ref: String(refCounter++),
+        });
 
         heartbeatTimer = setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(
-              JSON.stringify({
-                topic: 'phoenix',
-                event: 'heartbeat',
-                payload: {},
-                ref: String(refCounter++),
-              })
-            );
-          }
+          if (closedByCaller || ws !== socket) return;
+          safeSocketSend(socket, {
+            topic: 'phoenix',
+            event: 'heartbeat',
+            payload: {},
+            ref: String(refCounter++),
+          });
         }, 25000);
 
         if (hasConnectedOnce) {
@@ -97,7 +101,8 @@ export function subscribeVendorInventory(
         hasConnectedOnce = true;
       };
 
-      ws.onmessage = (msg) => {
+      socket.onmessage = (msg) => {
+        if (closedByCaller || ws !== socket) return;
         try {
           const parsed = JSON.parse(String(msg.data));
           if (parsed?.event === 'broadcast' && parsed?.payload?.event === 'inventory_change') {
@@ -109,7 +114,8 @@ export function subscribeVendorInventory(
         } catch {}
       };
 
-      ws.onclose = () => {
+      socket.onclose = () => {
+        if (ws !== socket) return;
         clearTimers();
         if (!closedByCaller && AppState.currentState === 'active') {
           reconnectTimer = setTimeout(connect, backoffMs);
@@ -117,7 +123,7 @@ export function subscribeVendorInventory(
         }
       };
 
-      ws.onerror = () => {
+      socket.onerror = () => {
         // Handled cleanly by onclose backoff reconnect
       };
     } catch {}
