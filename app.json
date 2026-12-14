@@ -3,6 +3,13 @@
     "name": "Dusmint Partner",
     "slug": "dusmint-vendor",
     "version": "1.0.9",
+    "runtimeVersion": "1.0.9",
+    "updates": {
+      "enabled": true,
+      "url": "https://api.riksho.com/ota/dusmint_partner",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "dusmint-vendor",
@@ -31,7 +38,8 @@
           "photosPermission": "DusMint Partner needs photo access to upload your shopfront picture.",
           "cameraPermission": "DusMint Partner needs camera access to take a picture of your store."
         }
-      ]
+      ],
+      "expo-updates"
     ]
   }
 }
