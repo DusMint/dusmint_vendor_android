@@ -629,7 +629,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
       if (orderId) activeOrderIdRef.current = orderId;
       isPollingRef.current = true;
       let attempts = 0;
-      const maxAttempts = 2;
+      const maxAttempts = 10;
 
       const runPoll = async () => {
         if (!isPollingRef.current || hasCompletedRef.current) return;
@@ -644,24 +644,31 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
 
         if (attempts >= maxAttempts) {
           stopPolling();
+          setPaying(false);
+          payingRef.current = false;
           loadData().catch(() => {});
-          handlePaymentCancel();
+          showToastNotice(
+            'Verification Pending',
+            'If amount was deducted, pull down to refresh in a few seconds.',
+            'brand'
+          );
           return;
         }
 
         if (isPollingRef.current) {
-          pollTimerRef.current = setTimeout(runPoll, 800);
+          pollTimerRef.current = setTimeout(runPoll, 2000);
         }
       };
 
       runPoll();
     },
-    [handlePaymentCancel, loadData, reconcilePaymentStatus, stopPolling]
+    [loadData, reconcilePaymentStatus, showToastNotice, stopPolling]
   );
 
   // Payment lifecycle listeners (DeviceEventEmitter, AppState, Linking) matching Ridus recharge.tsx
   useEffect(() => {
     const successSub = DeviceEventEmitter.addListener('Razorpay::PAYMENT_SUCCESS', async (data: any) => {
+      if (hasCompletedRef.current) return;
       if (data?.razorpay_order_id && data?.razorpay_payment_id && data?.razorpay_signature) {
         try {
           const verifyRes = await dusmintApi.verifyVendorSubscriptionPayment({
@@ -676,7 +683,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
           }
         } catch {}
       }
-      if (activeOrderIdRef.current) {
+      if (!hasCompletedRef.current && activeOrderIdRef.current) {
         startStatusPolling(activeOrderIdRef.current);
       }
     });
@@ -862,6 +869,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
 
       RazorpayCheckout.open(options)
         .then(async (data: any) => {
+          if (hasCompletedRef.current) return;
           if (data?.razorpay_order_id && data?.razorpay_payment_id && data?.razorpay_signature) {
             try {
               const verifyRes = await dusmintApi.verifyVendorSubscriptionPayment({
@@ -876,13 +884,19 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
               }
             } catch {}
           }
-          startStatusPolling(activeOrderIdRef.current || undefined);
+          if (!hasCompletedRef.current) {
+            startStatusPolling(activeOrderIdRef.current || undefined);
+          }
         })
         .catch(() => {
           setTimeout(() => {
             if (hasCompletedRef.current || !payingRef.current) return;
             if (AppState.currentState === 'active' && !appLeftForegroundRef.current) {
-              startStatusPolling(activeOrderIdRef.current || undefined);
+              if (activeOrderIdRef.current) {
+                startStatusPolling(activeOrderIdRef.current);
+              } else {
+                handlePaymentCancel();
+              }
             } else {
               awaitingExternalUpiReturnRef.current = true;
             }

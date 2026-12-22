@@ -289,8 +289,14 @@ export const BankAccountFields: React.FC<Props> = ({
         <View style={styles.verifiedCard}>
           <View style={styles.verifiedTopRow}>
             <View style={styles.verifiedPill}>
-              <Ionicons name="shield-checkmark" size={14} color="#047A36" />
-              <Text style={styles.verifiedPillText}>BANK ACCOUNT VERIFIED</Text>
+              <Ionicons
+                name={verifiedBank.method === 'ifsc_check' ? 'checkmark-circle' : 'shield-checkmark'}
+                size={14}
+                color="#047A36"
+              />
+              <Text style={styles.verifiedPillText}>
+                {verifiedBank.method === 'ifsc_check' ? 'IFSC & DETAILS CHECKED' : 'BANK ACCOUNT VERIFIED'}
+              </Text>
             </View>
             <TouchableOpacity onPress={() => onVerifiedBankChange(null)}>
               <Text style={styles.changeLink}>Change</Text>

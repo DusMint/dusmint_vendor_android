@@ -68,7 +68,7 @@ export const VendorPayoutScreen: React.FC<Props> = ({
   );
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [toastNotice, setToastNotice] = useState<{ text: string; isError?: boolean } | null>(null);
 
   useEffect(() => {
     setBalance(Math.max(0, remainingSettlement));
@@ -79,6 +79,7 @@ export const VendorPayoutScreen: React.FC<Props> = ({
   }, [recentSettlements, payoutUpi]);
 
   const handleRequestPayoutPress = () => {
+    if (submitting || balance <= 0) return;
     try {
       Vibration.vibrate(20);
     } catch {}
@@ -107,17 +108,19 @@ export const VendorPayoutScreen: React.FC<Props> = ({
       setSettlementList((prev) => [newRecord, ...prev]);
       setBalance(0);
       onSettlementRequested?.(transferAmount);
-      setSuccessToast(`Payout of ${formatRupee(transferAmount)} requested to ${res.upiId}!`);
+      setToastNotice({
+        text: `Payout of ${formatRupee(transferAmount)} requested to ${res.upiId}!`,
+      });
     } catch (err: any) {
       const msg =
         err?.response?.data?.message ||
         err?.message ||
         'Could not submit payout request. Please try again.';
-      setSuccessToast(msg);
+      setToastNotice({ text: msg, isError: true });
     } finally {
       setSubmitting(false);
       setTimeout(() => {
-        setSuccessToast(null);
+        setToastNotice(null);
       }, 3200);
     }
   };
@@ -180,14 +183,22 @@ export const VendorPayoutScreen: React.FC<Props> = ({
 
           {/* Instant Payout Action */}
           <TouchableOpacity
-            style={[styles.instantPayoutBtn, { marginBottom: 20 }, balance <= 0 && styles.instantPayoutBtnDisabled]}
+            style={[
+              styles.instantPayoutBtn,
+              { marginBottom: 20 },
+              (balance <= 0 || submitting) && styles.instantPayoutBtnDisabled,
+            ]}
             onPress={handleRequestPayoutPress}
-            disabled={balance <= 0}
+            disabled={balance <= 0 || submitting}
             activeOpacity={0.85}
           >
             <Ionicons name="flash" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
             <Text style={styles.instantPayoutBtnText}>
-              {balance > 0 ? `Instant Payout (${formatRupee(balance)})` : 'All Settled'}
+              {submitting
+                ? 'Requesting Payout...'
+                : balance > 0
+                ? `Instant Payout (${formatRupee(balance)})`
+                : 'All Settled'}
             </Text>
           </TouchableOpacity>
 
@@ -206,7 +217,10 @@ export const VendorPayoutScreen: React.FC<Props> = ({
               </View>
             ) : (
               settlementList.map((st, idx) => {
-                const isProcessing = st.status.toLowerCase() === 'processing';
+                const lowerStatus = st.status.toLowerCase();
+                const isProcessing = lowerStatus === 'processing' || lowerStatus === 'pending';
+                const isFailed = lowerStatus === 'failed' || lowerStatus === 'rejected';
+                const chipLabel = isProcessing ? 'Processing' : isFailed ? 'Failed' : 'Paid';
                 return (
                   <View key={st.id}>
                     <View style={styles.settlementRow}>
@@ -218,18 +232,30 @@ export const VendorPayoutScreen: React.FC<Props> = ({
                       <View style={styles.txBottomRow}>
                         <View style={styles.txUpiInfo}>
                           <Ionicons
-                            name={isProcessing ? 'time-outline' : 'checkmark-circle'}
+                            name={isFailed ? 'alert-circle' : isProcessing ? 'time-outline' : 'checkmark-circle'}
                             size={15}
-                            color={isProcessing ? '#D97706' : '#047A36'}
+                            color={isFailed ? '#DC2626' : isProcessing ? '#D97706' : '#047A36'}
                             style={{ marginRight: 6 }}
                           />
                           <Text style={styles.txUpiText} numberOfLines={1}>
-                            Sent to {st.upiId}
+                            {isFailed ? `Failed (${st.upiId})` : `Sent to ${st.upiId}`}
                           </Text>
                         </View>
-                        <View style={[styles.txStatusPill, isProcessing && styles.txStatusPillProcessing]}>
-                          <Text style={[styles.txStatusText, isProcessing && styles.txStatusTextProcessing]}>
-                            {isProcessing ? 'Processing' : 'Paid'}
+                        <View
+                          style={[
+                            styles.txStatusPill,
+                            isProcessing && styles.txStatusPillProcessing,
+                            isFailed && { backgroundColor: '#FEE2E2' },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.txStatusText,
+                              isProcessing && styles.txStatusTextProcessing,
+                              isFailed && { color: '#DC2626' },
+                            ]}
+                          >
+                            {chipLabel}
                           </Text>
                         </View>
                       </View>
@@ -243,10 +269,20 @@ export const VendorPayoutScreen: React.FC<Props> = ({
         </ScrollView>
 
         {/* Floating Toast Message */}
-        {successToast && (
-          <View style={styles.toastContainer}>
-            <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-            <Text style={styles.toastText}>{successToast}</Text>
+        {toastNotice && (
+          <View
+            style={[
+              styles.toastContainer,
+              toastNotice.isError && { backgroundColor: '#DC2626' },
+            ]}
+          >
+            <Ionicons
+              name={toastNotice.isError ? 'alert-circle' : 'checkmark-circle'}
+              size={18}
+              color="#FFFFFF"
+              style={{ marginRight: 8 }}
+            />
+            <Text style={styles.toastText}>{toastNotice.text}</Text>
           </View>
         )}
 

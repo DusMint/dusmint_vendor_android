@@ -360,9 +360,14 @@ export class DusmintApiClient {
 
   async updateVendorStock(
     itemId: string,
-    payload: { inStock?: boolean; price?: number; stockKg?: number; stockGrams?: number }
+    payload: { inStock?: boolean; price?: number; pricePaise?: number; unit?: string; nameEn?: string; stockKg?: number; stockGrams?: number }
   ): Promise<{ success: boolean; item?: VendorStockItem }> {
     const res = await this.client.put(`/vendor/stock/${itemId}`, payload);
+    return res.data;
+  }
+
+  async deleteVendorStock(itemId: string): Promise<{ success: boolean; id: string }> {
+    const res = await this.client.delete(`/vendor/stock/${itemId}`);
     return res.data;
   }
 

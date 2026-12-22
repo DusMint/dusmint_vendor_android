@@ -200,8 +200,8 @@ export function parseVendorVoiceCommand(transcript: string): ParsedVendorCommand
       deltaKg: 0,
       deltaGrams: 0,
       isHighImpact: false,
-      userFeedbackHi: 'आज आपकी कुल कमाई ₹28,780 है। 34 ऑर्डर पूरे हुए हैं।',
-      userFeedbackEn: "Today's total earnings are ₹28,780 across 34 completed orders.",
+      userFeedbackHi: 'आज की कमाई की जानकारी लोड हो रही है...',
+      userFeedbackEn: "Checking today's live earnings...",
     };
   }
 

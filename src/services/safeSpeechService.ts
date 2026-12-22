@@ -138,31 +138,10 @@ export function useSafeSpeechEvent(
 }
 
 /**
- * Secure Backend Speech Transcription Fallback
- * Sends audio to our backend endpoint when on-device recognition has low confidence;
- * never stores 3rd-party AI/speech API keys in the client app.
+ * Cloud transcription fallback placeholder — no external unauthenticated server is called;
+ * on-device Google Speech handles recognition locally.
  */
-export async function transcribeAudioViaBackend(audioUri: string): Promise<string | null> {
-  try {
-    const formData = new FormData();
-    formData.append('audio', {
-      uri: audioUri,
-      type: 'audio/m4a',
-      name: 'voice_command.m4a',
-    } as any);
-
-    const res = await fetch('https://api.dusmint.com/api/vendor/voice/transcribe', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      return data?.transcript || null;
-    }
-  } catch (err) {
-    console.warn('Backend speech transcription fallback failed:', err);
-  }
+export async function transcribeAudioViaBackend(_audioUri: string): Promise<string | null> {
   return null;
 }
 
