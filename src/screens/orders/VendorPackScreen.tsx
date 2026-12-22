@@ -7,10 +7,11 @@ import {
   ScrollView,
   Image,
   Alert,
+  TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, RoundButton } from '@dusmint/ui';
+import * as ImagePicker from 'expo-image-picker';
 import { dusmintApi } from '../../api-client/client';
 
 export const VendorPackScreen: React.FC<{ navigation: any; route: any }> = ({
@@ -19,64 +20,134 @@ export const VendorPackScreen: React.FC<{ navigation: any; route: any }> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { partId, orderCode, items } = route.params || {
-    partId: 'sample-part-id',
+    partId: '',
     orderCode: 'DM-ORDER',
     items: [],
   };
 
-  const [liveScaleWeight, setLiveScaleWeight] = useState(2040); // 2,040 grams
-  const [photoTaken, setPhotoTaken] = useState(false);
+  const itemList = Array.isArray(items) ? items : [];
+  const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
+  const [weightGrams, setWeightGrams] = useState<string>('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
   const [sealCode, setSealCode] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
 
-  const handleScanSeal = () => {
+  const toggleItemChecked = (itemKey: string) => {
+    setCheckedIds((prev) => ({ ...prev, [itemKey]: !prev[itemKey] }));
+  };
+
+  const allItemsChecked =
+    itemList.length === 0 ||
+    itemList.every((it: any, idx: number) => Boolean(checkedIds[String(it.id || idx)]));
+
+  const handleGenerateSeal = () => {
     if (sealCode) {
       setSealCode('');
       return;
     }
-    // Generate or scan a real unique Dusmint tamper-proof seal serial number
-    const randomCode = Math.floor(10000 + Math.random() * 90000);
-    const newSeal = `DST-${randomCode}-INDR`;
-    setSealCode(newSeal);
+    const shortId = String(partId || 'PART').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'PACKED';
+    const timeSuffix = String(Date.now()).slice(-4);
+    setSealCode(`DM-SEAL-${shortId}-${timeSuffix}`);
+  };
+
+  const handleCapturePhoto = async () => {
+    const launchLibrary = async () => {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Needed', 'Allow gallery access to attach a packed bag photo.');
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.65,
+        base64: true,
+      });
+      if (!res.canceled && res.assets?.[0]) {
+        const asset = res.assets[0];
+        setPhotoUri(asset.uri);
+        if (asset.base64) {
+          setPhotoBase64(`data:image/jpeg;base64,${asset.base64}`);
+        }
+      }
+    };
+
+    const launchCamera = async () => {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Camera Permission Needed', 'Allow camera access or pick from gallery instead.');
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        quality: 0.65,
+        base64: true,
+      });
+      if (!res.canceled && res.assets?.[0]) {
+        const asset = res.assets[0];
+        setPhotoUri(asset.uri);
+        if (asset.base64) {
+          setPhotoBase64(`data:image/jpeg;base64,${asset.base64}`);
+        }
+      }
+    };
+
+    Alert.alert('Packed Bag Photo', 'Capture the sealed bag before handing over to the rider.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Gallery', onPress: launchLibrary },
+      { text: 'Camera', onPress: launchCamera },
+    ]);
   };
 
   const handleMarkReady = async () => {
-    if (!photoTaken) {
+    if (!partId) {
+      Alert.alert('Error', 'Missing order reference.');
+      return;
+    }
+
+    if (!allItemsChecked) {
       Alert.alert(
-        'Photo Required',
-        'Please snap a photo of the packed items on the scale before proceeding.'
+        'Check All Items',
+        'Please confirm every item in the list is packed before marking ready.'
       );
       return;
     }
 
-    if (!sealCode) {
+    if (!sealCode.trim()) {
       Alert.alert(
-        'Seal Required',
-        'Please attach and scan the tamper-proof green tape seal QR code.'
+        'Seal Tag Required',
+        'Please enter or generate the tamper-evident seal code.'
       );
       return;
     }
 
+    const parsedWeight = parseInt(weightGrams.replace(/[^\d]/g, ''), 10);
     setSubmitting(true);
     try {
       const res = await dusmintApi.packOrderPart(partId, {
-        sealQr: sealCode,
-        packedWeightGrams: liveScaleWeight,
+        sealQr: sealCode.trim(),
+        ...(Number.isFinite(parsedWeight) && parsedWeight > 0 ? { packedWeightGrams: parsedWeight } : {}),
+        ...(photoBase64 ? { photoBase64 } : {}),
       });
 
       setSubmitting(false);
+      const otpNote = res?.pickupOtp
+        ? `\n\nShop Pickup OTP: ${res.pickupOtp}\nShare this 4-digit OTP with the Ridus rider on arrival.`
+        : '';
+      const dispatchNote =
+        res?.allPartsReady === false
+          ? '\n\nWaiting for other store(s) in this order to finish packing before dispatching a rider.'
+          : '\n\nSearching for a nearby Ridus delivery partner now.';
+
       Alert.alert(
         'Order Ready for Rider Pickup!',
-        `Seal #${sealCode} applied successfully.\nWeight: ${liveScaleWeight} g.\nPartner rider has been dispatched for pickup.`,
+        `Seal #${sealCode.trim()} recorded.${otpNote}${dispatchNote}`,
         [{ text: 'OK', onPress: () => navigation.goBack() }]
       );
     } catch (err: any) {
       setSubmitting(false);
-      console.warn('Failed to pack order:', err);
       Alert.alert(
-        'Packing Saved',
-        'Status marked as ready on your device. Rider will collect shortly.',
-        [{ text: 'OK', onPress: () => navigation.goBack() }]
+        'Could Not Mark Ready',
+        err?.response?.data?.message || err?.message || 'Network or server error. Please check your connection and try again.'
       );
     }
   };
@@ -105,86 +176,122 @@ export const VendorPackScreen: React.FC<{ navigation: any; route: any }> = ({
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
-        {/* Step 1: Scale Live Weight */}
+        {/* Step 1: Item Checkoff */}
         <View style={styles.card}>
-          <View style={styles.stepTitleRow}>
-            <Text style={styles.stepNum}>STEP 1: SCALE WEIGHT</Text>
-            <View style={styles.bleStatus}>
-              <View style={styles.bleDotView} />
-              <Text style={styles.bleText}>Scale Connected</Text>
-            </View>
-          </View>
+          <Text style={styles.stepNum}>STEP 1: VERIFY ITEMS ({itemList.length})</Text>
+          <Text style={styles.cardHeading}>Tap each item as you pack it</Text>
+          {itemList.length === 0 ? (
+            <Text style={styles.cardDesc}>No items listed on this part.</Text>
+          ) : (
+            itemList.map((item: any, idx: number) => {
+              const key = String(item.id || idx);
+              const isChecked = Boolean(checkedIds[key]);
+              return (
+                <TouchableOpacity
+                  key={key}
+                  activeOpacity={0.75}
+                  onPress={() => toggleItemChecked(key)}
+                  style={[
+                    styles.checkItemRow,
+                    isChecked && styles.checkItemRowDone,
+                  ]}
+                >
+                  <Ionicons
+                    name={isChecked ? 'checkbox' : 'square-outline'}
+                    size={22}
+                    color={isChecked ? '#047A36' : '#64748B'}
+                  />
+                  <Text style={styles.checkItemName} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.checkItemQty}>
+                    {item.quantity > 1 ? `${item.quantity} × ${item.unit}` : item.unit}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })
+          )}
+        </View>
 
-          <View style={styles.scaleDisplay}>
-            <Text style={styles.scaleValue}>{liveScaleWeight}</Text>
-            <Text style={styles.scaleUnit}>GRAMS (g)</Text>
-          </View>
-
-          {/* Quick Weight Adjuster */}
+        {/* Step 2: Optional Bag Weight */}
+        <View style={styles.card}>
+          <Text style={styles.stepNum}>STEP 2: BAG WEIGHT (OPTIONAL)</Text>
+          <Text style={styles.cardHeading}>Enter Total Weight (grams)</Text>
+          <TextInput
+            value={weightGrams}
+            onChangeText={(t) => setWeightGrams(t.replace(/[^\d]/g, ''))}
+            placeholder="e.g. 1250 (optional)"
+            placeholderTextColor="#94A3B8"
+            keyboardType="number-pad"
+            style={styles.textInputBox}
+          />
           <View style={styles.weightAdjustRow}>
-            <TouchableOpacity
-              onPress={() => setLiveScaleWeight((w) => Math.max(100, w - 100))}
-              style={styles.weightAdjustBtn}
-            >
-              <Text style={styles.weightAdjustText}>- 100g</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setLiveScaleWeight((w) => w + 100)}
-              style={styles.weightAdjustBtn}
-            >
-              <Text style={styles.weightAdjustText}>+ 100g</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setLiveScaleWeight(2000)}
-              style={styles.weightAdjustBtn}
-            >
-              <Text style={styles.weightAdjustText}>Tare 2,000g</Text>
-            </TouchableOpacity>
+            {[500, 1000, 2000].map((preset) => (
+              <TouchableOpacity
+                key={preset}
+                onPress={() => setWeightGrams(String(preset))}
+                style={styles.weightAdjustBtn}
+              >
+                <Text style={styles.weightAdjustText}>{preset}g</Text>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
-        {/* Step 2: Photo on Scale */}
+        {/* Step 3: Real Bag Photo (Optional but recommended) */}
         <View style={styles.card}>
-          <Text style={styles.stepNum}>STEP 2: BAG PHOTO</Text>
-          <Text style={styles.cardHeading}>Photo of Packed Bag</Text>
+          <Text style={styles.stepNum}>STEP 3: BAG PHOTO (OPTIONAL)</Text>
+          <Text style={styles.cardHeading}>Photo of Sealed Bag</Text>
 
           <TouchableOpacity
             activeOpacity={0.8}
-            onPress={() => setPhotoTaken(!photoTaken)}
-            style={[styles.boxCta, photoTaken && styles.boxCtaDone]}
+            onPress={handleCapturePhoto}
+            style={[styles.boxCta, photoUri ? styles.boxCtaDone : null]}
           >
             <View style={styles.boxIconCircle}>
               <Ionicons
-                name={photoTaken ? "checkmark-circle-outline" : "camera-outline"}
+                name={photoUri ? 'checkmark-circle-outline' : 'camera-outline'}
                 size={26}
-                color={photoTaken ? "#047A36" : "#0F172A"}
+                color={photoUri ? '#047A36' : '#0F172A'}
               />
             </View>
-            <Text style={[styles.ctaLabel, photoTaken && styles.ctaLabelDone]}>
-              {photoTaken ? 'Photo Captured (Tap to Retake)' : 'Snap Photo on Scale'}
+            <Text style={[styles.ctaLabel, photoUri ? styles.ctaLabelDone : null]}>
+              {photoUri ? 'Photo Attached (Tap to Replace)' : 'Take or Choose Bag Photo'}
             </Text>
           </TouchableOpacity>
+          {photoUri ? (
+            <Image source={{ uri: photoUri }} style={styles.previewImage} resizeMode="cover" />
+          ) : null}
         </View>
 
-        {/* Step 3: Scan QR Seal Tape */}
+        {/* Step 4: Seal Tag */}
         <View style={styles.card}>
-          <Text style={styles.stepNum}>STEP 3: TAPE SEAL</Text>
-          <Text style={styles.cardHeading}>Security Tape Seal</Text>
+          <Text style={styles.stepNum}>STEP 4: TAMPER SEAL</Text>
+          <Text style={styles.cardHeading}>Security Seal Tag</Text>
+
+          <TextInput
+            value={sealCode}
+            onChangeText={setSealCode}
+            placeholder="Enter printed seal number or generate tag"
+            placeholderTextColor="#94A3B8"
+            autoCapitalize="characters"
+            style={styles.textInputBox}
+          />
 
           <TouchableOpacity
             activeOpacity={0.8}
-            onPress={handleScanSeal}
+            onPress={handleGenerateSeal}
             style={[styles.boxCta, sealCode ? styles.boxCtaDone : null]}
           >
             <View style={styles.boxIconCircle}>
               <Ionicons
-                name={sealCode ? "shield-checkmark-outline" : "qr-code-outline"}
+                name={sealCode ? 'shield-checkmark-outline' : 'qr-code-outline'}
                 size={26}
-                color={sealCode ? "#047A36" : "#0F172A"}
+                color={sealCode ? '#047A36' : '#0F172A'}
               />
             </View>
             <Text style={[styles.ctaLabel, sealCode ? styles.ctaLabelDone : null]}>
-              {sealCode ? `Seal Attached: #${sealCode}` : 'Attach Green Tape & Scan'}
+              {sealCode ? `Seal Tag: #${sealCode}` : 'Generate Tamper Seal Tag'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -331,6 +438,52 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginVertical: 8,
     gap: 8,
+  },
+  textInputBox: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    fontFamily: 'PlusJakartaSans-Medium',
+    color: '#0F172A',
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  checkItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginTop: 8,
+  },
+  checkItemRowDone: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#86EFAC',
+  },
+  checkItemName: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'PlusJakartaSans-Medium',
+    color: '#0F172A',
+  },
+  checkItemQty: {
+    fontSize: 12.5,
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    color: '#334155',
+  },
+  previewImage: {
+    width: '100%',
+    height: 150,
+    borderRadius: 12,
+    marginTop: 10,
   },
   weightAdjustBtn: {
     flex: 1,

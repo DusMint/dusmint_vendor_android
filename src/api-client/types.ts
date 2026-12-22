@@ -206,6 +206,7 @@ export interface VendorOrderItem {
   unit: string;
   quantity: number;
   pricePaise: number;
+  status?: 'included' | 'unavailable' | 'substituted' | string;
 }
 
 export interface VendorOrderPart {
@@ -215,11 +216,16 @@ export interface VendorOrderPart {
   status: 'pending' | 'accepted' | 'packing' | 'ready' | 'picked_up' | 'delivered';
   slotName?: string;
   slotTime: string;
+  paymentMode?: string;
+  collectAmountPaise?: number;
   subtotalPaise: number;
   commissionPct?: number;
   netPayoutPaise?: number;
+  pickupOtp?: string | null;
   packedWeightGrams?: number | null;
   sealQr?: string | null;
+  acceptDeadline?: string | null;
+  rejectReason?: string | null;
   packedAt?: string | null;
   readyAt?: string | null;
   pickedUpAt?: string | null;

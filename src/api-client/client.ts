@@ -317,7 +317,7 @@ export class DusmintApiClient {
     return res.data;
   }
 
-  async acceptVendorOrder(partId: string, vendorId?: string): Promise<{ success: boolean; allAccepted?: boolean; rideId?: string | null }> {
+  async acceptVendorOrder(partId: string, vendorId?: string): Promise<{ success: boolean; allAccepted?: boolean; pickupOtp?: string; rideId?: string | null }> {
     const res = await this.client.post(`/vendor/orders/${partId}/accept`, { vendorId });
     return res.data;
   }
@@ -337,8 +337,8 @@ export class DusmintApiClient {
 
   async packOrderPart(
     partId: string,
-    payload: { sealQr: string; packedWeightGrams?: number }
-  ): Promise<{ success: boolean; partId: string; status: string; message: string }> {
+    payload: { sealQr: string; packedWeightGrams?: number; photoBase64?: string; proofPhotoUrl?: string }
+  ): Promise<{ success: boolean; partId: string; status: string; pickupOtp?: string; allPartsReady?: boolean; rideId?: string | null; message: string }> {
     const res = await this.client.post(`/vendor/orders/${partId}/pack`, payload);
     return res.data;
   }
