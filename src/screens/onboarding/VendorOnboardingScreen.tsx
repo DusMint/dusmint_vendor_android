@@ -65,7 +65,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const [shopName, setShopName] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
-  const category = selectedCategories.length > 0 ? selectedCategories.join(',') : 'vegetables_fruits';
+  const category = selectedCategories.join(',');
   const [streetAddress, setStreetAddress] = useState('');
   const [address, setAddress] = useState('');
   const [lat, setLat] = useState<number | null>(null);
@@ -95,6 +95,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
     Boolean(drugLicenseNo.trim().length >= 3 && pharmacistName.trim().length >= 2);
   const isStep2Done = Boolean(
     shopName.trim().length >= 2 &&
+      selectedCategories.length > 0 &&
       streetAddress.trim().length >= 3 &&
       address.trim().length >= 5 &&
       isMedicalComplianceDone
@@ -146,18 +147,8 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const handlePickPhoto = async (fromCamera: boolean) => {
     if (!ImagePicker || !ImagePicker.launchImageLibraryAsync) {
       Alert.alert(
-        'Native Camera Required',
-        'Use sample shop photo for development testing?',
-        [
-          {
-            text: 'Use Sample Photo',
-            onPress: () =>
-              setShopPhotoUri(
-                'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80'
-              ),
-          },
-          { text: 'Cancel', style: 'cancel' },
-        ]
+        'Camera / Gallery Unavailable',
+        'Please update the app build to enable camera and gallery uploads.'
       );
       return;
     }
@@ -221,8 +212,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         category,
         streetAddress: streetAddress.trim(),
         address: address.trim(),
-        lat: lat || 25.5941,
-        lng: lng || 85.1376,
+        ...(lat !== null && lng !== null ? { lat, lng } : {}),
         shopPhotoUrls: shopPhotoUri ? [shopPhotoUri] : [],
         accountNumber: verifiedBank!.accountNumber,
         confirmAccountNumber: verifiedBank!.accountNumber,
@@ -298,41 +288,13 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         setHasActiveVendor(true);
         navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] });
       }
-    } catch {
+    } catch (err: any) {
       setSubmitting(false);
-      setHasActiveVendor(true);
-      const fallbackVendor = {
-        name: shopName.trim(),
-        owner_name: ownerName.trim(),
-        owner_phone: phone,
-        pan_number: panNumber.trim().toUpperCase(),
-        aadhaar_number: aadhaarNumber.replace(/\D/g, ''),
-        street_address: streetAddress.trim(),
-        address: address.trim(),
-        bank_name: verifiedBank?.bankName || 'Bank',
-        ifsc_code: verifiedBank?.ifscCode || ifscCode,
-        bank_account_last4: verifiedBank?.accountNumber.slice(-4) || '',
-        bank_or_upi: verifiedBank ? `${verifiedBank.bankName} •••• ${verifiedBank.accountNumber.slice(-4)}` : '',
-        category,
-        shop_photo_urls: shopPhotoUri ? [shopPhotoUri] : [],
-        is_open: true,
-        ...(hasMedicineCategory
-          ? {
-            drug_license_no: drugLicenseNo.trim(),
-            pharmacist_name: pharmacistName.trim(),
-            drug_license_photo_url: drugLicensePhotoUri || undefined,
-            is_drug_license_verified: false,
-          }
-          : {}),
-      };
-      useVendorAuthStore.getState().setActiveVendor(fallbackVendor as any);
-      if (shopPhotoUri) {
-        useVendorAuthStore.getState().setStorePhotoUri(shopPhotoUri);
-      }
       Alert.alert(
-        'Onboarding Saved',
-        'Your profile was saved. Welcome to DusMint Dukaan!',
-        [{ text: 'Continue', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] }) }]
+        'Onboarding Failed',
+        err?.response?.data?.message ||
+          err?.message ||
+          'Could not submit your shop details. Please check your connection and try again.'
       );
     }
   };
@@ -647,10 +609,11 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         <View style={[styles.lockedAddressBox, Boolean(address) && styles.lockedAddressBoxActive]}>
           <TextInput
             style={styles.lockedAddressInput}
-            placeholder="Shop address will be auto-filled by tapping above"
+            placeholder="Tap Fetch Current Address above or type your complete shop address"
             placeholderTextColor="#94A3B8"
             value={address}
-            editable={false}
+            onChangeText={setAddress}
+            editable={!locating}
             multiline
             numberOfLines={3}
           />

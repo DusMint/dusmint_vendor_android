@@ -31,6 +31,7 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
 
   const setAuth = useVendorAuthStore((s) => s.setAuth);
   const hasVerified = useRef(false);
+  const handleVerifyRef = useRef<(codeToVerify?: string) => void>(() => {});
 
   const handleVerify = useCallback(
     async (codeToVerify?: string) => {
@@ -63,6 +64,7 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
         }
       } catch (err: any) {
         setLoading(false);
+        hasVerified.current = false;
         const serverMsg =
           err?.response?.data?.message ||
           'Invalid OTP code. Please check the SMS received on your phone.';
@@ -72,17 +74,19 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
     [otp, phone, setAuth, navigation]
   );
 
-  // 1. Google Play Services SMS Consent (Production auto-capture when SMS arrives on this physical device)
+  handleVerifyRef.current = handleVerify;
+
+  // 1. Google Play Services SMS Consent (only re-arms on Resend/mount, never on each keystroke)
   useEffect(() => {
     const cleanup = startGoogleSmsConsent((extractedOtp) => {
       if (extractedOtp && extractedOtp.length === 6) {
         setOtp(extractedOtp);
-        handleVerify(extractedOtp);
+        handleVerifyRef.current(extractedOtp);
       }
     });
 
     return () => cleanup();
-  }, [handleVerify, smsAttemptKey]);
+  }, [smsAttemptKey]);
 
   // 2. Auto-verify as soon as 6 digits are populated
   useEffect(() => {
@@ -116,10 +120,12 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
       setSmsAttemptKey((prev) => prev + 1);
       setResending(false);
       Alert.alert('Code Sent', 'A verification code has been sent via SMS.');
-    } catch {
-      setTimer(30);
+    } catch (err: any) {
       setResending(false);
-      Alert.alert('Code Sent', 'A verification code has been sent via SMS.');
+      const errMsg =
+        err?.response?.data?.message || 'Could not resend OTP. Please try again in a moment.';
+      setError(errMsg);
+      Alert.alert('Resend Failed', errMsg);
     }
   };
 

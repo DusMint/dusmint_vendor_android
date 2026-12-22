@@ -93,7 +93,10 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
         setIsBlockedModalOpen(true);
         return;
       }
-      navigation.navigate('VendorOtp', { phone: formattedPhone });
+      setError(
+        err?.response?.data?.message ||
+          'Could not send verification code. Please check your internet connection and try again.'
+      );
     }
   };
 

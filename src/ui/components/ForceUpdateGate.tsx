@@ -49,7 +49,9 @@ export function ForceUpdateGate() {
 
   const checkVersion = useCallback(async () => {
     try {
-      const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://api.riksho.com';
+      const apiUrl = (process.env.EXPO_PUBLIC_API_URL || 'https://api.riksho.com')
+        .replace(/\/api\/v1\/?$/, '')
+        .replace(/\/+$/, '');
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
 
@@ -72,16 +74,16 @@ export function ForceUpdateGate() {
         }
       } else {
         setUpdateRequired(false);
-        if (!hasTriggeredSoftUpdateRef.current) {
+        if (
+          data.latest_version_code > LOCAL_VERSION_CODE &&
+          !hasTriggeredSoftUpdateRef.current
+        ) {
           hasTriggeredSoftUpdateRef.current = true;
           tryPlayInAppUpdate(false);
         }
       }
     } catch {
-      if (!hasTriggeredSoftUpdateRef.current) {
-        hasTriggeredSoftUpdateRef.current = true;
-        tryPlayInAppUpdate(false);
-      }
+      // Ignore transient version check errors without opening unsolicited update prompts
     }
   }, [tryPlayInAppUpdate]);
 
@@ -140,12 +142,12 @@ export function ForceUpdateGate() {
           />
         </View>
 
-        <Text style={styles.title}>Update Required</Text>
+        <Text style={styles.title}>{config?.title || 'Update Required'}</Text>
         <Text style={styles.titleHi}>नया अपडेट उपलब्ध है</Text>
 
         <View style={styles.copyBlock}>
           <Text style={styles.message}>
-            Please update DusMint Partner to get new orders.
+            {config?.message || 'Please update DusMint Partner to get new orders.'}
           </Text>
           <Text style={styles.messageHi}>
             नए ऑर्डर पाने के लिए कृपया ऐप अपडेट करें।

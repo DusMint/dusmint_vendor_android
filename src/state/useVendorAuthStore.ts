@@ -168,10 +168,11 @@ export const useVendorAuthStore = create<VendorAuthState>()(
           user,
           isAuthenticated: true,
           hasActiveVendor,
-          activeVendor: vendor || state.activeVendor || null,
-          isStoreOpen: vendor?.is_open !== undefined ? vendor.is_open : state.isStoreOpen,
-          storePhotoUri: photoUri || state.storePhotoUri,
-          selectedLanguage: user?.preferredLanguage || 'en',
+          activeVendor: vendor || (hasActiveVendor ? state.activeVendor : null),
+          isStoreOpen: vendor?.is_open !== undefined ? vendor.is_open : hasActiveVendor ? state.isStoreOpen : true,
+          storePhotoUri: photoUri || (hasActiveVendor ? state.storePhotoUri : null),
+          selectedLanguage: state.selectedLanguage || user?.preferredLanguage || 'en',
+          pendingOrdersCount: 0,
         }));
       },
 
@@ -186,6 +187,9 @@ export const useVendorAuthStore = create<VendorAuthState>()(
           selectedLanguage: null,
           isAuthenticated: false,
           hasActiveVendor: false,
+          pendingOrdersCount: 0,
+          isStoreOpen: true,
+          breakUntil: null,
           accountAlert: null,
         });
       },
