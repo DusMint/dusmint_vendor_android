@@ -154,7 +154,7 @@ interface VendorStockState {
 }
 
 export const useVendorStockStore = create<VendorStockState>((set, get) => ({
-  items: INITIAL_STORE_STOCK,
+  items: [],
 
   setItems: (itemsOrUpdater) => {
     if (typeof itemsOrUpdater === 'function') {

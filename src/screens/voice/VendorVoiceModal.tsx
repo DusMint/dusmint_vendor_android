@@ -113,11 +113,13 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
               parsed.deltaGrams
             );
             if (res) {
+              const nextKg = res.item.stockKg ?? res.newKg;
+              const nextG = res.item.stockGrams ?? 0;
               dusmintApi
                 .updateVendorStock(targetId, {
-                  stockKg: res.nextKg,
-                  stockGrams: res.nextG,
-                  inStock: res.nextKg > 0 || res.nextG > 0,
+                  stockKg: nextKg,
+                  stockGrams: nextG,
+                  inStock: res.item.isInStock,
                 })
                 .catch(() => {});
               reverseAction = () => {
@@ -127,11 +129,13 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
                   -parsed.deltaGrams
                 );
                 if (reverted) {
+                  const revKg = reverted.item.stockKg ?? reverted.newKg;
+                  const revG = reverted.item.stockGrams ?? 0;
                   dusmintApi
                     .updateVendorStock(targetId, {
-                      stockKg: reverted.nextKg,
-                      stockGrams: reverted.nextG,
-                      inStock: reverted.nextKg > 0 || reverted.nextG > 0,
+                      stockKg: revKg,
+                      stockGrams: revG,
+                      inStock: reverted.item.isInStock,
                     })
                     .catch(() => {});
                 }
