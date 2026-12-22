@@ -253,34 +253,12 @@ export class DusmintApiClient {
   // --- Merchant / Vendor Specific APIs ---
   // ==========================================
   async getVendorList(): Promise<VendorProfileInfo[]> {
-    let list: VendorProfileInfo[] = [];
     try {
       const res = await this.client.get('/vendor/list');
-      list = res.data || [];
-    } catch {}
-
-    // Check if the backend list lacks rich columns (like shop_photo_urls or address)
-    const hasRichFields = list.some((v) => v.shop_photo_urls && v.shop_photo_urls.length > 0);
-    if (!hasRichFields || list.length === 0) {
-      try {
-        const sbRes = await axios.get(
-          `${SUPABASE_REST_URL}/vendors?select=*&order=created_at.desc`,
-          {
-            headers: {
-              apikey: SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            },
-            timeout: 6000,
-          }
-        );
-        if (sbRes.data && sbRes.data.length > 0) {
-          return sbRes.data;
-        }
-      } catch (err) {
-        console.warn('Direct Supabase vendor list fallback error:', err);
-      }
+      return Array.isArray(res.data) ? res.data : [];
+    } catch {
+      return [];
     }
-    return list;
   }
 
   async getMyVendorProfile(phone?: string): Promise<VendorProfileInfo | null> {
@@ -289,58 +267,15 @@ export class DusmintApiClient {
         params: phone ? { phone } : undefined,
       });
       if (res.data && res.data.id) return res.data;
-    } catch {}
-
-    if (phone) {
-      try {
-        const cleanPhone = phone.replace(/\D/g, '').slice(-10);
-        const sbRes = await axios.get(
-          `${SUPABASE_REST_URL}/vendors?owner_phone=ilike.*${cleanPhone}*&select=*`,
-          {
-            headers: {
-              apikey: SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            },
-            timeout: 6000,
-          }
-        );
-        if (sbRes.data && sbRes.data.length > 0) {
-          return sbRes.data[0];
-        }
-      } catch (err) {
-        console.warn('Direct Supabase vendor me fallback error:', err);
-      }
+    } catch {
+      // Return null cleanly on auth/network error rather than querying Supabase with anon key
     }
     return null;
   }
 
   async toggleVendorStatus(vendorId: string, isOpen: boolean): Promise<{ success: boolean; vendor: any }> {
-    try {
-      const res = await this.client.patch('/vendor/status', { vendorId, isOpen });
-      if (res.data) return res.data;
-    } catch (err: any) {
-      // Do NOT bypass subscription gate or server validation errors via direct Supabase fallback
-      if (err?.response?.status === 402 || err?.response?.data?.error === 'SUBSCRIPTION_REQUIRED') {
-        throw err;
-      }
-    }
-
-    // Direct Supabase update fallback only on network/transport failure
-    try {
-      await axios.patch(
-        `${SUPABASE_REST_URL}/vendors?id=eq.${vendorId}`,
-        { is_open: isOpen },
-        {
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          },
-          timeout: 6000,
-        }
-      );
-    } catch {}
-
-    return { success: true, vendor: { id: vendorId, is_open: isOpen } };
+    const res = await this.client.patch('/vendor/status', { vendorId, isOpen });
+    return res.data;
   }
 
   async updateVendorProfile(
@@ -367,68 +302,12 @@ export class DusmintApiClient {
       drugLicensePhoto?: string;
     }
   ): Promise<{ success: boolean; vendor: any }> {
-    let backendError: any = null;
-    try {
-      const res = await this.client.patch(
-        '/vendor/profile',
-        { vendorId, ...payload },
-        { timeout: 30000 }
-      );
-      if (res.data && res.data.success) {
-        return res.data;
-      }
-    } catch (err: any) {
-      backendError = err;
-    }
-
-    const hasInlineOrLocalPhoto = Boolean(
-      payload.shopPhotoUrls?.some((u) => u.startsWith('data:') || u.startsWith('file:')) ||
-      (payload.drugLicensePhoto && (payload.drugLicensePhoto.startsWith('data:') || payload.drugLicensePhoto.startsWith('file:')))
+    const res = await this.client.patch(
+      '/vendor/profile',
+      { vendorId, ...payload },
+      { timeout: 30000 }
     );
-    if (hasInlineOrLocalPhoto) {
-      throw new Error(
-        backendError?.response?.data?.message ||
-          backendError?.message ||
-          'Failed to upload shop photo to server. Please check connection and try again.'
-      );
-    }
-
-    // Direct Supabase fallback only when there is no inline/local photo upload needed
-    try {
-      const dbPayload: any = {};
-      if (payload.shopName) dbPayload.name = payload.shopName;
-      if (payload.ownerName) dbPayload.owner_name = payload.ownerName;
-      if (payload.category) dbPayload.category = payload.category;
-      if (payload.streetAddress !== undefined) dbPayload.street_address = payload.streetAddress;
-      if (payload.address) dbPayload.address = payload.address;
-      if (payload.shopPhotoUrls) dbPayload.shop_photo_urls = payload.shopPhotoUrls;
-      if (payload.drugLicenseNo !== undefined) dbPayload.drug_license_no = payload.drugLicenseNo || null;
-      if (payload.pharmacistName !== undefined) dbPayload.pharmacist_name = payload.pharmacistName || null;
-
-      const patchRes = await axios.patch(
-        `${SUPABASE_REST_URL}/vendors?id=eq.${vendorId}`,
-        dbPayload,
-        {
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            Prefer: 'return=representation',
-          },
-          timeout: 6000,
-        }
-      );
-      if (patchRes.data && patchRes.data.length > 0) {
-        return { success: true, vendor: patchRes.data[0] };
-      }
-    } catch (err) {
-      console.warn('Direct Supabase vendor patch error:', err);
-    }
-
-    throw new Error(
-      backendError?.response?.data?.message ||
-        backendError?.message ||
-        'Could not save profile changes to server'
-    );
+    return res.data;
   }
 
   async getVendorOrders(vendorId?: string): Promise<VendorOrderPart[]> {
