@@ -16,6 +16,7 @@ import {
   ActivityIndicator,
   AppState,
   PermissionsAndroid,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
@@ -88,6 +89,17 @@ const isTodayIst = (iso?: string | null): boolean => {
   );
 };
 
+const formatAcceptRemaining = (deadlineIso?: string | null, nowMs: number = Date.now()): string | null => {
+  if (!deadlineIso) return null;
+  const ms = new Date(deadlineIso).getTime() - nowMs;
+  if (!Number.isFinite(ms)) return null;
+  if (ms <= 0) return 'Expiring';
+  const totalSec = Math.ceil(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+};
+
 export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const user = useVendorAuthStore((s) => s.user);
@@ -108,7 +120,11 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
   const [showBreakModal, setShowBreakModal] = useState<boolean>(false);
+  const [shortageOrder, setShortageOrder] = useState<VendorOrderPart | null>(null);
+  const [shortageItemIds, setShortageItemIds] = useState<Record<string, boolean>>({});
+  const [shortageNote, setShortageNote] = useState<string>('');
   const [currentDateTime, setCurrentDateTime] = useState<string>(() => formatCurrentDateTime(new Date()));
+  const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now());
   const previousOrderCountRef = useRef<number>(0);
 
   // Notification permission banner state & active subscription cache
@@ -311,6 +327,13 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     }, 8000);
     return () => clearInterval(interval);
   }, [fetchOrders]);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setNowTickMs(Date.now());
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
 
   // Real-time WebSocket (`vendor:{vendorId}`) + FCM foreground listener -> instant To Pack updates
   useEffect(() => {
@@ -530,35 +553,39 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     });
   };
 
-  // Shortage alert action wired to backend
+  // Shortage alert action wired to backend with real item picker modal
   const handleReportShortage = (order: VendorOrderPart) => {
-    const displayCode = formatDisplayOrderCode(order.orderCode);
-    Alert.alert(
-      'Report Item Shortage',
-      `Mark item shortage for ${displayCode}? Customer and operations will be alerted immediately.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm Shortage',
-          style: 'destructive',
-          onPress: async () => {
-            setActionLoadingId(order.partId);
-            try {
-              await dusmintApi.reportOrderShortage(order.partId, {
-                vendorId: (activeVendor?.id || selectedVendorId) || undefined,
-                reason: 'Item unavailable in store',
-              });
-              Alert.alert('Shortage Reported', 'Customer and operations have been informed.');
-              fetchOrders();
-            } catch (err: any) {
-              Alert.alert('Report Failed', err?.message || 'Could not report shortage.');
-            } finally {
-              setActionLoadingId(null);
-            }
-          },
-        },
-      ]
-    );
+    setShortageOrder(order);
+    setShortageItemIds({});
+    setShortageNote('');
+  };
+
+  const toggleShortageItem = (itemId: string) => {
+    setShortageItemIds((prev) => ({ ...prev, [itemId]: !prev[itemId] }));
+  };
+
+  const handleSubmitShortage = async () => {
+    if (!shortageOrder) return;
+    const selectedIds = Object.keys(shortageItemIds).filter((k) => shortageItemIds[k]);
+    if (selectedIds.length === 0) {
+      Alert.alert('Select Items', 'Please select at least one out-of-stock item.');
+      return;
+    }
+    setActionLoadingId(shortageOrder.partId);
+    try {
+      await dusmintApi.reportOrderShortage(shortageOrder.partId, {
+        vendorId: (activeVendor?.id || selectedVendorId) || undefined,
+        reason: shortageNote.trim() || 'Item unavailable in store',
+        itemIds: selectedIds,
+      });
+      setShortageOrder(null);
+      Alert.alert('Shortage Reported', 'Customer and operations have been informed.');
+      fetchOrders();
+    } catch (err: any) {
+      Alert.alert('Report Failed', err?.message || 'Could not report shortage.');
+    } finally {
+      setActionLoadingId(null);
+    }
   };
 
   return (
@@ -821,11 +848,15 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
 
           const riderLabel = order.driverName || order.riderName;
           const riderPillText =
-            order.rideStatus === 'arrived' || order.rideStatus === 'in_progress'
+            order.rideStatus === 'arriving' || order.rideStatus === 'in_progress'
               ? 'Rider Arriving'
               : riderLabel
               ? 'Rider Assigned'
               : 'Assigning Rider';
+          const acceptRemaining =
+            order.status === 'pending'
+              ? formatAcceptRemaining(order.acceptDeadline, nowTickMs)
+              : null;
 
           return (
             <View key={order.partId} style={[styles.orderCard, isReady && styles.orderCardReady]}>
@@ -848,6 +879,38 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                         </Text>
                       </View>
                     )}
+                    {acceptRemaining && (
+                      <View
+                        style={[
+                          styles.statusTag,
+                          { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+                        ]}
+                      >
+                        <Text style={[styles.statusTagText, { color: '#DC2626' }]}>
+                          {acceptRemaining === 'Expiring' ? 'Expiring' : `${acceptRemaining} left`}
+                        </Text>
+                      </View>
+                    )}
+                    {order.paymentMode ? (
+                      <View
+                        style={[
+                          styles.statusTag,
+                          {
+                            backgroundColor: order.paymentMode === 'uod' ? '#FFFBEB' : '#F1F5F9',
+                            borderColor: order.paymentMode === 'uod' ? '#FDE68A' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusTagText,
+                            { color: order.paymentMode === 'uod' ? '#B45309' : '#475569' },
+                          ]}
+                        >
+                          {order.paymentMode === 'uod' ? 'COD' : 'Prepaid'}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
 
                   {/* Minimal Sub-header: Time & Relevant Meta (Rider or Item Count) */}
@@ -1035,22 +1098,33 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
               )}
 
               {isReady && (
-                <View style={styles.readyStatusStrip}>
-                  <View style={styles.readyStatusLeft}>
-                    <Ionicons name="checkmark-circle" size={18} color="#047A36" style={{ marginRight: 6 }} />
-                    <View>
-                      <Text style={styles.readyStatusTitle}>
-                        Packed & Sealed{packedWeightText ? ` · ${packedWeightText}` : ''}
-                      </Text>
-                      {order.sealQr ? (
-                        <Text style={styles.readyStatusSub}>Seal: {order.sealQr}</Text>
-                      ) : null}
+                <View>
+                  <View style={styles.readyStatusStrip}>
+                    <View style={styles.readyStatusLeft}>
+                      <Ionicons name="checkmark-circle" size={18} color="#047A36" style={{ marginRight: 6 }} />
+                      <View>
+                        <Text style={styles.readyStatusTitle}>
+                          Packed & Sealed{packedWeightText ? ` · ${packedWeightText}` : ''}
+                        </Text>
+                        {order.sealQr ? (
+                          <Text style={styles.readyStatusSub}>Seal: {order.sealQr}</Text>
+                        ) : null}
+                      </View>
+                    </View>
+                    <View style={styles.riderPill}>
+                      <Ionicons name="bicycle-outline" size={13} color="#047A36" style={{ marginRight: 4 }} />
+                      <Text style={styles.riderPillText}>{riderPillText}</Text>
                     </View>
                   </View>
-                  <View style={styles.riderPill}>
-                    <Ionicons name="bicycle-outline" size={13} color="#047A36" style={{ marginRight: 4 }} />
-                    <Text style={styles.riderPillText}>{riderPillText}</Text>
-                  </View>
+                  {order.pickupOtp ? (
+                    <View style={styles.pickupOtpBox}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.pickupOtpLabel}>SHOP PICKUP OTP FOR RIDER</Text>
+                        <Text style={styles.pickupOtpHint}>Verify this code before handing over parcel</Text>
+                      </View>
+                      <Text style={styles.pickupOtpCode}>{order.pickupOtp}</Text>
+                    </View>
+                  ) : null}
                 </View>
               )}
 
@@ -1178,6 +1252,86 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                 <Text style={styles.resumeStoreBtnText}>End Break & Resume Store</Text>
               </TouchableOpacity>
             )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Shortage Item Picker Modal */}
+      <Modal
+        visible={Boolean(shortageOrder)}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setShortageOrder(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShortageOrder(null)}
+          />
+          <View style={styles.breakSheet}>
+            <View style={styles.breakSheetHandle} />
+            <View style={styles.breakHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.breakSheetTitle}>Report Item Shortage</Text>
+                <Text style={styles.breakSheetSub}>
+                  {shortageOrder ? formatDisplayOrderCode(shortageOrder.orderCode) : ''} · Tap missing item(s)
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setShortageOrder(null)}
+              >
+                <Ionicons name="close" size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 220, marginBottom: 12 }}>
+              {(shortageOrder?.items || []).map((item, idx) => {
+                const key = String(item.id || idx);
+                const checked = Boolean(shortageItemIds[key]);
+                return (
+                  <TouchableOpacity
+                    key={key}
+                    onPress={() => toggleShortageItem(key)}
+                    style={[
+                      styles.shortageItemRow,
+                      checked && styles.shortageItemRowActive,
+                    ]}
+                    activeOpacity={0.75}
+                  >
+                    <Ionicons
+                      name={checked ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={checked ? '#DC2626' : '#64748B'}
+                    />
+                    <Text style={styles.shortageItemName} numberOfLines={2}>
+                      {item.name} ({item.quantity} × {item.unit})
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <TextInput
+              value={shortageNote}
+              onChangeText={setShortageNote}
+              placeholder="Optional note (e.g. out of stock today)"
+              placeholderTextColor="#94A3B8"
+              style={styles.shortageNoteInput}
+            />
+
+            <TouchableOpacity
+              style={[styles.resumeStoreBtn, { backgroundColor: '#DC2626' }]}
+              onPress={handleSubmitShortage}
+              disabled={Boolean(actionLoadingId)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.resumeStoreBtnText}>
+                {actionLoadingId ? 'Sending Alert...' : 'Confirm Shortage Alert'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -1919,5 +2073,69 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 14.5,
     color: '#FFFFFF',
+  },
+  pickupOtpBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1.5,
+    borderColor: '#6EE7B7',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  pickupOtpLabel: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 11,
+    color: '#065F46',
+    letterSpacing: 0.4,
+  },
+  pickupOtpHint: {
+    fontFamily: 'PlusJakartaSans-Regular',
+    fontSize: 11,
+    color: '#047857',
+    marginTop: 1,
+  },
+  pickupOtpCode: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 20,
+    letterSpacing: 3,
+    color: '#064E3B',
+  },
+  shortageItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 8,
+  },
+  shortageItemRowActive: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  shortageItemName: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 13.5,
+    color: '#0F172A',
+  },
+  shortageNoteInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13.5,
+    fontFamily: 'PlusJakartaSans-Regular',
+    color: '#0F172A',
+    marginBottom: 12,
   },
 });
