@@ -225,6 +225,23 @@ export const VendorProfileHeader: React.FC<Props> = ({
                   <Text style={styles.menuItemText}>Edit Profile</Text>
                 </TouchableOpacity>
 
+                {onSwitchStore && (
+                  <>
+                    <View style={styles.menuDivider} />
+                    <TouchableOpacity
+                      style={styles.menuItem}
+                      onPress={() => {
+                        setMenuVisible(false);
+                        onSwitchStore();
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="swap-horizontal-outline" size={18} color="#0F172A" style={{ marginRight: 10 }} />
+                      <Text style={styles.menuItemText}>Switch Store</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+
                 <View style={styles.menuDivider} />
 
                 <TouchableOpacity

@@ -108,8 +108,8 @@ export const EditVendorModal: React.FC<Props> = ({
       if (vendor) {
         setShopName(vendor.name || '');
         setOwnerName(vendor.owner_name || '');
-        setPanNumber(vendor.pan_number || '');
-        setAadhaarNumber(vendor.aadhaar_number || '');
+        setPanNumber('');
+        setAadhaarNumber('');
         const hasLinkedBank = Boolean(vendor.bank_account_last4 && vendor.ifsc_code);
         setIsEditingBank(!hasLinkedBank);
         setAccountNumber('');
@@ -216,11 +216,19 @@ export const EditVendorModal: React.FC<Props> = ({
       setError('Please enter owner name');
       return;
     }
-    if (!validatePanNumber(panNumber)) {
+    const hasExistingKyc = Boolean(
+      (vendor as any)?.kyc_submitted || vendor?.pan_number || vendor?.aadhaar_masked
+    );
+    const trimmedPan = panNumber.trim().toUpperCase();
+    const trimmedAadhaar = aadhaarNumber.replace(/\D/g, '');
+    const panChanged = trimmedPan.length > 0;
+    const aadhaarChanged = trimmedAadhaar.length > 0;
+
+    if ((panChanged || !hasExistingKyc) && !validatePanNumber(trimmedPan)) {
       setError('Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F)');
       return;
     }
-    if (!validateAadhaarNumber(aadhaarNumber)) {
+    if ((aadhaarChanged || !hasExistingKyc) && !validateAadhaarNumber(trimmedAadhaar)) {
       setError('Please enter a valid 12-digit Aadhaar Card number');
       return;
     }
@@ -272,8 +280,8 @@ export const EditVendorModal: React.FC<Props> = ({
       const res = await dusmintApi.updateVendorProfile(vendor.id, {
         shopName: shopName.trim(),
         ownerName: ownerName.trim(),
-        panNumber: cleanPan,
-        aadhaarNumber: cleanAadhaar,
+        ...(cleanPan ? { panNumber: cleanPan } : {}),
+        ...(cleanAadhaar ? { aadhaarNumber: cleanAadhaar } : {}),
         ...(isEditingBank && verifiedBank
           ? {
               accountNumber: verifiedBank.accountNumber,
@@ -315,10 +323,10 @@ export const EditVendorModal: React.FC<Props> = ({
         ...(res.vendor || {}),
         name: shopName.trim(),
         owner_name: ownerName.trim(),
-        pan_number: res.vendor?.pan_number ?? cleanPan,
-        aadhaar_number: res.vendor?.aadhaar_number ?? cleanAadhaar,
+        pan_number: res.vendor?.pan_number ?? (cleanPan ? `${cleanPan.slice(0, 2)}******${cleanPan.slice(-2)}` : vendor.pan_number),
         aadhaar_masked:
-          res.vendor?.aadhaar_masked ?? `XXXX XXXX ${cleanAadhaar.slice(-4)}`,
+          res.vendor?.aadhaar_masked ??
+          (cleanAadhaar ? `XXXX XXXX ${cleanAadhaar.slice(-4)}` : vendor.aadhaar_masked),
         ...(isEditingBank && verifiedBank
           ? {
               bank_name: res.vendor?.bank_name ?? verifiedBank.bankName,
@@ -449,7 +457,9 @@ export const EditVendorModal: React.FC<Props> = ({
 
               {/* Owner KYC: PAN & Aadhaar */}
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>PAN Card Number *</Text>
+                <Text style={styles.label}>
+                  {vendor?.pan_number ? `PAN Card (${vendor.pan_number}) — Enter to change` : 'PAN Card Number *'}
+                </Text>
                 <TextInput
                   style={styles.input}
                   value={panNumber}
@@ -457,7 +467,7 @@ export const EditVendorModal: React.FC<Props> = ({
                     setPanNumber(t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10));
                     setError('');
                   }}
-                  placeholder="e.g. ABCDE1234F"
+                  placeholder={vendor?.pan_number ? 'Leave blank to keep existing PAN' : 'e.g. ABCDE1234F'}
                   placeholderTextColor="#94A3B8"
                   autoCapitalize="characters"
                   maxLength={10}
@@ -465,7 +475,9 @@ export const EditVendorModal: React.FC<Props> = ({
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Aadhaar Card Number *</Text>
+                <Text style={styles.label}>
+                  {vendor?.aadhaar_masked ? `Aadhaar (${vendor.aadhaar_masked}) — Enter to change` : 'Aadhaar Card Number *'}
+                </Text>
                 <TextInput
                   style={styles.input}
                   value={aadhaarNumber}
@@ -473,11 +485,57 @@ export const EditVendorModal: React.FC<Props> = ({
                     setAadhaarNumber(t.replace(/\D/g, '').slice(0, 12));
                     setError('');
                   }}
-                  placeholder="12-digit Aadhaar number"
+                  placeholder={vendor?.aadhaar_masked ? 'Leave blank to keep existing Aadhaar' : '12-digit Aadhaar number'}
                   placeholderTextColor="#94A3B8"
                   keyboardType="number-pad"
                   maxLength={12}
                 />
+              </View>
+
+              {/* Store Category Selector */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Shop Categories</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {CATEGORIES.map((cat) => {
+                    const selectedSet = new Set(
+                      category.split(',').map((c) => c.trim().toLowerCase()).filter(Boolean)
+                    );
+                    const active = selectedSet.has(cat.id);
+                    return (
+                      <TouchableOpacity
+                        key={cat.id}
+                        activeOpacity={0.75}
+                        onPress={() => {
+                          if (selectedSet.has(cat.id)) {
+                            if (selectedSet.size > 1) selectedSet.delete(cat.id);
+                          } else {
+                            selectedSet.add(cat.id);
+                          }
+                          setCategory(Array.from(selectedSet).join(','));
+                          setError('');
+                        }}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 7,
+                          borderRadius: 20,
+                          borderWidth: 1.2,
+                          borderColor: active ? '#047A36' : '#CBD5E1',
+                          backgroundColor: active ? '#ECFDF5' : '#FFFFFF',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontFamily: 'PlusJakartaSans-SemiBold',
+                            color: active ? '#047A36' : '#475569',
+                          }}
+                        >
+                          {cat.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
 
               {/* Manual Street Address */}

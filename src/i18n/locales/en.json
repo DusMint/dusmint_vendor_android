@@ -1,14 +1,14 @@
 {
-  "app_name": "Dusmint",
+  "app_name": "DusMint Partner",
   "tagline": "Full weight, fair price, on time, every time",
   "auth": {
-    "welcome": "Welcome to Dusmint",
+    "welcome": "Welcome to DusMint Partner",
     "enter_phone": "Enter your mobile number",
-    "otp_sent_to": "Enter the 4-digit code sent to",
+    "otp_sent_to": "Enter the 6-digit code sent to",
     "send_otp": "Send OTP",
     "verify_otp": "Verify & Continue",
     "resend_otp": "Resend OTP",
-    "terms_notice": "By continuing, you agree to Dusmint's Terms of Service and Privacy Policy"
+    "terms_notice": "By continuing, you agree to DusMint Partner Terms of Service and Privacy Policy"
   },
   "home": {
     "deliver_to": "Delivering to",

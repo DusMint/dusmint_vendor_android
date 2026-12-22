@@ -15,6 +15,7 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
@@ -31,140 +32,29 @@ import { VendorStockSkeleton } from '../../ui/components/SkeletonLoader';
 const CATEGORIES = ['All', 'Vegetables', 'Fruits', 'Meat', 'Dairy'] as const;
 type CategoryType = (typeof CATEGORIES)[number];
 
-// Default Rich Store Inventory for Gupta Traders with live Kilos & Grams
-const INITIAL_STORE_STOCK: VendorStockItem[] = [
-  {
-    id: 'stock-1',
-    nameEn: 'Fresh Desi Tomato',
-    category: 'Vegetables',
-    unit: '1 kg',
-    pricePaise: 3500,
-    mrpPaise: 4500,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=200&q=80',
-    stockKg: 18,
-    stockGrams: 400,
-  },
-  {
-    id: 'stock-2',
-    nameEn: 'Indore Jyoti Potato',
-    category: 'Vegetables',
-    unit: '1 kg',
-    pricePaise: 2500,
-    mrpPaise: 3200,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=200&q=80',
-    stockKg: 25,
-    stockGrams: 0,
-  },
-  {
-    id: 'stock-3',
-    nameEn: 'Nashik Red Onion',
-    category: 'Vegetables',
-    unit: '1 kg',
-    pricePaise: 3800,
-    mrpPaise: 4800,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1618512496248-a07fe83aa8cb?w=200&q=80',
-    stockKg: 12,
-    stockGrams: 800,
-  },
-  {
-    id: 'stock-4',
-    nameEn: 'Shimla Royal Apple',
-    category: 'Fruits',
-    unit: '1 kg',
-    pricePaise: 14000,
-    mrpPaise: 18000,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=200&q=80',
-    stockKg: 10,
-    stockGrams: 500,
-  },
-  {
-    id: 'stock-5',
-    nameEn: 'Robusta Golden Banana',
-    category: 'Fruits',
-    unit: '1 dozen',
-    pricePaise: 4500,
-    mrpPaise: 6000,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=200&q=80',
-    stockKg: 14,
-    stockGrams: 0,
-  },
-  {
-    id: 'stock-6',
-    nameEn: 'Full Cream Milk Pouch',
-    category: 'Dairy',
-    unit: '500 ml',
-    pricePaise: 3400,
-    mrpPaise: 3400,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?w=200&q=80',
-    stockKg: 30,
-    stockGrams: 0,
-  },
-  {
-    id: 'stock-7',
-    nameEn: 'Fresh Malai Paneer',
-    category: 'Dairy',
-    unit: '200 g',
-    pricePaise: 8500,
-    mrpPaise: 9500,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=200&q=80',
-    stockKg: 8,
-    stockGrams: 200,
-  },
-  {
-    id: 'stock-8',
-    nameEn: 'Farm Fresh White Eggs',
-    category: 'Meat',
-    unit: '6 pcs',
-    pricePaise: 4800,
-    mrpPaise: 5400,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=200&q=80',
-    stockKg: 20,
-    stockGrams: 0,
-  },
-  {
-    id: 'stock-9',
-    nameEn: 'Nagpur Sweet Orange',
-    category: 'Fruits',
-    unit: '1 kg',
-    pricePaise: 6500,
-    mrpPaise: 8500,
-    isInStock: false,
-    photoUrl: 'https://images.unsplash.com/photo-1547514701-42782101795e?w=200&q=80',
-    stockKg: 0,
-    stockGrams: 0,
-  },
-  {
-    id: 'stock-10',
-    nameEn: 'Fresh Chicken Curry Cut',
-    category: 'Meat',
-    unit: '500 g',
-    pricePaise: 13000,
-    mrpPaise: 15000,
-    isInStock: true,
-    photoUrl: 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?w=200&q=80',
-    stockKg: 10,
-    stockGrams: 200,
-  },
-];
-
-// Helper to check if item is unit-based (dozen, piece, etc.) vs weight-based (kg / g)
+// Helper to check if item is pack/unit-based (dozen, piece, ml, L) vs bulk weight (kg / g)
 function isUnitBasedItem(unitStr: string = ''): boolean {
-  const u = unitStr.toLowerCase();
-  return u.includes('dozen') || u.includes('doz') || u.includes('pc') || u.includes('piece') || u.includes('ml');
+  const u = unitStr.toLowerCase().trim();
+  return (
+    u.includes('dozen') ||
+    u.includes('doz') ||
+    u.includes('pc') ||
+    u.includes('piece') ||
+    u.includes('ml') ||
+    /\b\d*\s*l\b/.test(u) ||
+    u.endsWith(' l')
+  );
 }
 
-// Helper to format live total weight badge (e.g. "18 kg 400 g", "25 kg", "400 g", "14 doz", "0 kg")
+// Helper to format live total stock badge (e.g. "18 kg 400 g", "25 kg", "400 g", "14 doz", "10 packs")
 function formatTotalStockBadge(kg: number, grams: number, unitStr: string = 'kg'): string {
   if (isUnitBasedItem(unitStr)) {
-    const label = unitStr.toLowerCase().includes('dozen') ? 'doz' : unitStr.toLowerCase().includes('pc') ? 'pcs' : 'units';
+    const u = unitStr.toLowerCase();
+    const label = u.includes('dozen') || u.includes('doz')
+      ? 'doz'
+      : u.includes('pc') || u.includes('piece')
+      ? 'pcs'
+      : 'packs';
     return `${kg} ${label}`;
   }
   if (kg === 0 && grams === 0) return '0 kg';
@@ -173,12 +63,14 @@ function formatTotalStockBadge(kg: number, grams: number, unitStr: string = 'kg'
   return `${grams} g`;
 }
 
-// Quick Gram & Weight Adjuster Modal for Granular Orders (e.g. 10 g, 200 g, 1000 g)
+// Quick Stock, Price & Item Actions Modal
 interface QuickWeightModalProps {
   item: VendorStockItem | null;
   visible: boolean;
   onClose: () => void;
   onApplyWeightChange: (deltaKg: number, deltaGrams: number) => void;
+  onUpdatePriceAndUnit: (itemId: string, priceRupees: number, unit: string) => void;
+  onDeleteItem: (item: VendorStockItem) => void;
 }
 
 const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
@@ -186,8 +78,20 @@ const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
   visible,
   onClose,
   onApplyWeightChange,
+  onUpdatePriceAndUnit,
+  onDeleteItem,
 }) => {
   const [customGramInput, setCustomGramInput] = useState('');
+  const [priceInput, setPriceInput] = useState('');
+  const [unitInput, setUnitInput] = useState('');
+
+  useEffect(() => {
+    if (item && visible) {
+      setPriceInput(String(Math.round((item.pricePaise || 0) / 100)));
+      setUnitInput(item.unit || '1 kg');
+      setCustomGramInput('');
+    }
+  }, [item, visible]);
 
   if (!item) return null;
 
@@ -201,6 +105,17 @@ const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
     const deltaG = isAddition ? parsed : -parsed;
     onApplyWeightChange(0, deltaG);
     setCustomGramInput('');
+  };
+
+  const handleSavePriceUnit = () => {
+    const parsedPrice = parseFloat(priceInput);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      Alert.alert('Invalid Price', 'Enter a valid selling price in ₹.');
+      return;
+    }
+    const cleanUnit = unitInput.trim() || item.unit;
+    onUpdatePriceAndUnit(item.id, parsedPrice, cleanUnit);
+    onClose();
   };
 
   return (
@@ -314,10 +229,48 @@ const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Done Button */}
-          <TouchableOpacity style={styles.modalDoneBtn} onPress={onClose} activeOpacity={0.85}>
-            <Text style={styles.modalDoneBtnText}>Done</Text>
-          </TouchableOpacity>
+          {/* Price & Unit Update */}
+          <Text style={styles.modalSectionLabel}>Price (₹) & Pack Unit</Text>
+          <View style={styles.modalInputRow}>
+            <TextInput
+              style={styles.modalGramInput}
+              placeholder="Price (₹)"
+              placeholderTextColor="#94A3B8"
+              keyboardType="decimal-pad"
+              value={priceInput}
+              onChangeText={setPriceInput}
+            />
+            <TextInput
+              style={styles.modalGramInput}
+              placeholder="Unit (e.g. 1 kg)"
+              placeholderTextColor="#94A3B8"
+              value={unitInput}
+              onChangeText={setUnitInput}
+            />
+            <TouchableOpacity
+              style={styles.modalAddActionBtn}
+              onPress={handleSavePriceUnit}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.modalAddActionText}>Save</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Bottom Row: Delete Item + Done */}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <TouchableOpacity
+              style={[styles.modalDeleteBtn]}
+              onPress={() => onDeleteItem(item)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="trash-outline" size={16} color="#DC2626" style={{ marginRight: 4 }} />
+              <Text style={styles.modalDeductActionText}>Delete</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[styles.modalDoneBtn, { flex: 1 }]} onPress={onClose} activeOpacity={0.85}>
+              <Text style={styles.modalDoneBtnText}>Done</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -368,12 +321,16 @@ const StockInventoryCard: React.FC<{
           </Text>
         </View>
 
-        {/* 3. Combined Live Weight Badge on Top Right */}
-        <View style={[styles.totalStockBadge, isOutOfStock && styles.totalStockBadgeOut]}>
+        {/* 3. Combined Live Weight Badge on Top Right (tap to edit price/stock/delete) */}
+        <TouchableOpacity
+          onPress={() => onOpenQuickModal(item)}
+          activeOpacity={0.75}
+          style={[styles.totalStockBadge, isOutOfStock && styles.totalStockBadgeOut]}
+        >
           <Text style={[styles.totalStockBadgeText, isOutOfStock && styles.totalStockBadgeTextOut]}>
             {isOutOfStock ? '0 kg (Out)' : formattedTotalStock}
           </Text>
-        </View>
+        </TouchableOpacity>
       </View>
 
       {/* Subtle Card Divider */}
@@ -631,12 +588,9 @@ export const VendorStockScreen: React.FC = () => {
     }, 2400);
   }, [toastAnim, toastOpacity]);
 
-  // Load Vendor Stock — only seed demo stock for test number 9876543210
+  // Load real Vendor Stock from backend without inserting unsolicited demo items
   const user = useVendorAuthStore((s) => s.user);
   const activeVendor = useVendorAuthStore((s) => s.activeVendor);
-  const isDemoVendor = Boolean(
-    (user?.phone || activeVendor?.owner_phone || '').replace(/\D/g, '').endsWith('9876543210')
-  );
 
   const loadStock = useCallback(async () => {
     try {
@@ -650,50 +604,16 @@ export const VendorStockScreen: React.FC = () => {
         }
       }
       const data = vendorId ? await dusmintApi.getVendorStock(vendorId) : [];
-      if (data && data.length > 0) {
-        const merged = data.map((serverItem) => {
-          const match = INITIAL_STORE_STOCK.find((d) => d.nameEn.toLowerCase() === serverItem.nameEn.toLowerCase());
-          return {
-            ...serverItem,
-            stockKg: serverItem.stockKg ?? match?.stockKg ?? 15,
-            stockGrams: serverItem.stockGrams ?? match?.stockGrams ?? 0,
-            photoUrl: serverItem.photoUrl || match?.photoUrl,
-          };
-        });
-        setItems(merged);
-      } else if (isDemoVendor && vendorId) {
-        // Seed demo vendor's initial stock into Supabase items table once so Customer App stays 100% synced
-        const seededResults = await Promise.all(
-          INITIAL_STORE_STOCK.map((seedItem) =>
-            dusmintApi
-              .addVendorStock(vendorId, {
-                nameEn: seedItem.nameEn,
-                nameHi: seedItem.nameHi,
-                category: seedItem.category,
-                unit: seedItem.unit,
-                pricePaise: seedItem.pricePaise,
-                mrpPaise: seedItem.mrpPaise,
-                isInStock: seedItem.isInStock,
-                photoUrl: seedItem.photoUrl,
-                stockKg: seedItem.stockKg,
-                stockGrams: seedItem.stockGrams,
-              })
-              .then((res) => (res?.item ? res.item : null))
-              .catch(() => null)
-          )
-        );
-        const validSeeded = seededResults.filter((x): x is VendorStockItem => Boolean(x?.id));
-        setItems(validSeeded.length > 0 ? validSeeded : INITIAL_STORE_STOCK);
-      } else {
-        setItems([]);
+      if (Array.isArray(data)) {
+        setItems(data);
       }
     } catch {
-      setItems(isDemoVendor ? INITIAL_STORE_STOCK : []);
+      showToast('Could not refresh stock. Check connection and pull to refresh.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [activeVendor?.id, isDemoVendor, setItems]);
+  }, [activeVendor?.id, user?.phone, setItems, showToast]);
 
   useEffect(() => {
     loadStock();
@@ -1058,7 +978,7 @@ export const VendorStockScreen: React.FC = () => {
         </Animated.View>
       )}
 
-      {/* Quick Weight Adjuster Modal */}
+      {/* Quick Stock, Price & Delete Modal */}
       <QuickWeightAdjustModal
         visible={quickModalItem !== null}
         item={quickModalItem}
@@ -1067,6 +987,43 @@ export const VendorStockScreen: React.FC = () => {
           if (quickModalItem) {
             handleAdjustWeight(quickModalItem.id, deltaKg, deltaGrams);
           }
+        }}
+        onUpdatePriceAndUnit={async (itemId, priceRupees, nextUnit) => {
+          const nextPricePaise = Math.round(priceRupees * 100);
+          setItems((prev) =>
+            prev.map((it) =>
+              it.id === itemId ? { ...it, pricePaise: nextPricePaise, unit: nextUnit } : it
+            )
+          );
+          try {
+            await dusmintApi.updateVendorStock(itemId, { price: priceRupees, unit: nextUnit });
+            showToast(`Updated price ₹${priceRupees} / ${nextUnit}`);
+          } catch {
+            showToast('Could not update price on server.');
+          }
+        }}
+        onDeleteItem={(target) => {
+          Alert.alert(
+            `Remove ${target.nameEn}?`,
+            'This item will be removed from your store catalogue.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Delete',
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    await dusmintApi.deleteVendorStock(target.id);
+                    setItems((prev) => prev.filter((it) => it.id !== target.id));
+                    setQuickModalItem(null);
+                    showToast(`${target.nameEn} removed from stock`);
+                  } catch {
+                    showToast('Could not delete item. Please try again.');
+                  }
+                },
+              },
+            ]
+          );
         }}
       />
 
@@ -1520,7 +1477,7 @@ const styles = StyleSheet.create({
   },
   toastContainer: {
     position: 'absolute',
-    bottom: 24,
+    bottom: 92,
     left: 20,
     right: 20,
     backgroundColor: '#0F172A',
@@ -1732,6 +1689,17 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12,
     color: '#047A36',
+  },
+  modalDeleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 14,
   },
   modalDoneBtn: {
     backgroundColor: '#047A36',

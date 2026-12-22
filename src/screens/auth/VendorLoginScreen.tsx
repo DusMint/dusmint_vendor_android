@@ -15,6 +15,7 @@ import {
   LayoutChangeEvent,
   Platform,
   Modal,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -231,7 +232,20 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
             </TouchableOpacity>
 
             <Text style={styles.termsNote}>
-              By continuing, you agree to DusMint's Partner Terms of Agreement
+              By continuing, you agree to DusMint Partner{' '}
+              <Text
+                style={{ color: '#047A36', textDecorationLine: 'underline' }}
+                onPress={() => Linking.openURL('https://riksho.com/terms').catch(() => {})}
+              >
+                Terms of Service
+              </Text>{' '}
+              and{' '}
+              <Text
+                style={{ color: '#047A36', textDecorationLine: 'underline' }}
+                onPress={() => Linking.openURL('https://riksho.com/privacy').catch(() => {})}
+              >
+                Privacy Policy
+              </Text>
             </Text>
           </Animated.View>
         </View>

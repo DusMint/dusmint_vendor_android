@@ -29,6 +29,7 @@ export const VendorReferEarnScreen: React.FC<Props> = ({ navigation }) => {
 
   const [loading, setLoading] = useState(!activeVendor?.id);
   const [copied, setCopied] = useState(false);
+  const [qrLoadFailed, setQrLoadFailed] = useState(false);
   const [timeLeft, setTimeLeft] = useState<{ hours: number; minutes: number; isFresh: boolean }>({
     hours: 0,
     minutes: 0,
@@ -101,10 +102,25 @@ export const VendorReferEarnScreen: React.FC<Props> = ({ navigation }) => {
     qrPayload
   )}`;
 
-  const handleCopyId = () => {
-    setCopied(true);
-    setTimeout(() => setCopied(false), 3000);
-    Alert.alert('Shop QR ID', qrPayload);
+  const handleCopyId = async () => {
+    try {
+      // RN legacy Clipboard if available in JS bridge, plus native Share fallback
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { Clipboard } = require('react-native');
+      if (Clipboard?.setString) {
+        Clipboard.setString(qrPayload);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 3000);
+        return;
+      }
+    } catch {}
+    try {
+      await Share.share({ message: qrPayload, title: 'DusMint Shop QR ID' });
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      Alert.alert('Shop QR ID', qrPayload);
+    }
   };
 
   const handleShareApp = async () => {
@@ -174,16 +190,20 @@ export const VendorReferEarnScreen: React.FC<Props> = ({ navigation }) => {
           {/* QR Presentation Card */}
           <View style={styles.qrCard}>
             <View style={styles.qrWhiteBox}>
-              {vendorId ? (
+              {vendorId && !qrLoadFailed ? (
                 <Image
                   source={{ uri: qrImageUrl }}
                   style={{ width: 230, height: 230 }}
                   resizeMode="contain"
+                  onError={() => setQrLoadFailed(true)}
                 />
               ) : (
                 <View style={styles.qrPlaceholder}>
+                  <Ionicons name="qr-code-outline" size={38} color="#64748B" style={{ marginBottom: 8 }} />
                   <Text style={styles.qrPlaceholderText}>
-                    Register shop to view QR code
+                    {vendorId
+                      ? `QR unavailable offline.\nShare ID: ${qrPayload}`
+                      : 'Register shop to view QR code'}
                   </Text>
                 </View>
               )}

@@ -32,6 +32,7 @@ import {
 import { useVendorStockStore } from '../../state/useVendorStockStore';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { speakConfirmationAloud } from '../../services/textToSpeechService';
+import { dusmintApi } from '../../api-client/client';
 
 interface Props {
   visible: boolean;
@@ -105,18 +106,35 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
         case 'ADD_STOCK': {
           if (parsed.matchedStockId) {
             const stockStore = useVendorStockStore.getState();
+            const targetId = parsed.matchedStockId;
             const res = stockStore.updateStockDelta(
-              parsed.matchedStockId,
+              targetId,
               parsed.deltaKg,
               parsed.deltaGrams
             );
             if (res) {
+              dusmintApi
+                .updateVendorStock(targetId, {
+                  stockKg: res.nextKg,
+                  stockGrams: res.nextG,
+                  inStock: res.nextKg > 0 || res.nextG > 0,
+                })
+                .catch(() => {});
               reverseAction = () => {
-                stockStore.updateStockDelta(
-                  parsed.matchedStockId!,
+                const reverted = stockStore.updateStockDelta(
+                  targetId,
                   -parsed.deltaKg,
                   -parsed.deltaGrams
                 );
+                if (reverted) {
+                  dusmintApi
+                    .updateVendorStock(targetId, {
+                      stockKg: reverted.nextKg,
+                      stockGrams: reverted.nextG,
+                      inStock: reverted.nextKg > 0 || reverted.nextG > 0,
+                    })
+                    .catch(() => {});
+                }
               };
             }
           }
@@ -125,10 +143,13 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
 
         case 'SET_OUT_OF_STOCK': {
           if (parsed.matchedStockId) {
+            const targetId = parsed.matchedStockId;
             const stockStore = useVendorStockStore.getState();
-            stockStore.toggleStockStatus(parsed.matchedStockId, false);
+            stockStore.toggleStockStatus(targetId, false);
+            dusmintApi.updateVendorStock(targetId, { inStock: false }).catch(() => {});
             reverseAction = () => {
-              stockStore.toggleStockStatus(parsed.matchedStockId!, true);
+              stockStore.toggleStockStatus(targetId, true);
+              dusmintApi.updateVendorStock(targetId, { inStock: true }).catch(() => {});
             };
           }
           break;
@@ -136,10 +157,13 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
 
         case 'SET_IN_STOCK': {
           if (parsed.matchedStockId) {
+            const targetId = parsed.matchedStockId;
             const stockStore = useVendorStockStore.getState();
-            stockStore.toggleStockStatus(parsed.matchedStockId, true);
+            stockStore.toggleStockStatus(targetId, true);
+            dusmintApi.updateVendorStock(targetId, { inStock: true }).catch(() => {});
             reverseAction = () => {
-              stockStore.toggleStockStatus(parsed.matchedStockId!, false);
+              stockStore.toggleStockStatus(targetId, false);
+              dusmintApi.updateVendorStock(targetId, { inStock: false }).catch(() => {});
             };
           }
           break;
@@ -147,12 +171,16 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
 
         case 'UPDATE_PRICE': {
           if (parsed.matchedStockId && parsed.newPriceRupees) {
+            const targetId = parsed.matchedStockId;
+            const nextPrice = parsed.newPriceRupees;
             const stockStore = useVendorStockStore.getState();
-            const res = stockStore.updateItemPrice(parsed.matchedStockId, parsed.newPriceRupees);
+            const res = stockStore.updateItemPrice(targetId, nextPrice);
+            dusmintApi.updateVendorStock(targetId, { price: nextPrice }).catch(() => {});
             if (res) {
               const oldPrice = res.prevPrice;
               reverseAction = () => {
-                stockStore.updateItemPrice(parsed.matchedStockId!, oldPrice);
+                stockStore.updateItemPrice(targetId, oldPrice);
+                dusmintApi.updateVendorStock(targetId, { price: oldPrice }).catch(() => {});
               };
             }
           }
@@ -162,9 +190,19 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
         case 'STORE_TOGGLE': {
           if (parsed.targetStoreOpen !== undefined) {
             const prev = isStoreOpen;
-            setStoreOpen(parsed.targetStoreOpen);
+            const nextOpen = parsed.targetStoreOpen;
+            const activeVendorId = useVendorAuthStore.getState().activeVendor?.id;
+            setStoreOpen(nextOpen);
+            if (activeVendorId) {
+              dusmintApi.toggleVendorStatus(activeVendorId, nextOpen).catch(() => {
+                setStoreOpen(prev);
+              });
+            }
             reverseAction = () => {
               setStoreOpen(prev);
+              if (activeVendorId) {
+                dusmintApi.toggleVendorStatus(activeVendorId, prev).catch(() => {});
+              }
             };
           }
           break;
@@ -173,9 +211,6 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
         case 'ORDER_ACCEPT': {
           const prevCount = pendingOrdersCount;
           setPendingOrdersCount(Math.max(0, prevCount - 1));
-          reverseAction = () => {
-            setPendingOrdersCount(prevCount);
-          };
           break;
         }
 
@@ -248,50 +283,116 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
         }
 
         if (parsed.action === 'ORDER_ACCEPT') {
-          const PENDING_ORDERS = [
-            { code: '#DM-8821', customer: 'Rohit Sharma', total: 465 },
-            { code: '#DM-8825', customer: 'Pooja Verma', total: 280 },
-          ];
-
-          if (parsed.orderCodeRequested) {
-            const found = PENDING_ORDERS.find((o) => o.code === parsed.orderCodeRequested) || PENDING_ORDERS[0];
-            setPendingConfirmation({
-              title: `Accept Order ${found.code}?`,
-              prompt: `Customer: ${found.customer} • Total: ₹${found.total}`,
-              onConfirm: () => {
-                setPendingConfirmation(null);
-                applyCommandExecution(parsed);
-                speakConfirmationAloud(`Order ${found.code} accepted.`);
-              },
-              onCancel: () => {
-                setPendingConfirmation(null);
-                speakConfirmationAloud('Action cancelled.');
-              },
-            });
-            speakConfirmationAloud(`Accept order ${found.code}?`);
+          const activeVendorId = useVendorAuthStore.getState().activeVendor?.id;
+          if (!activeVendorId) {
+            speakConfirmationAloud('Shop profile not loaded yet.');
             return;
           }
 
-          // Multiple orders pending: ask which one
-          setPendingConfirmation({
-            title: 'Which order would you like to accept?',
-            prompt: 'You have 2 pending orders. Please select one:',
-            options: PENDING_ORDERS.map((ord) => ({
-              label: `${ord.code} (${ord.customer} • ₹${ord.total})`,
-              onSelect: () => {
-                setPendingConfirmation(null);
-                applyCommandExecution(parsed);
-                speakConfirmationAloud(`Order ${ord.code} accepted.`);
-              },
-            })),
-            onCancel: () => {
-              setPendingConfirmation(null);
-              speakConfirmationAloud('Action cancelled.');
-            },
-          });
-          speakConfirmationAloud('Which order would you like to accept?');
+          dusmintApi
+            .getVendorOrders(activeVendorId)
+            .then((orderList) => {
+              const pending = (Array.isArray(orderList) ? orderList : []).filter(
+                (o) => o.status === 'pending'
+              );
+              if (pending.length === 0) {
+                setLastExecutedCommand({
+                  ...parsed,
+                  userFeedbackEn: 'No pending orders waiting to be accepted.',
+                  userFeedbackHi: 'अभी कोई पेंडिंग ऑर्डर नहीं है।',
+                });
+                speakConfirmationAloud('No pending orders right now.');
+                return;
+              }
+
+              const acceptRealOrder = async (target: typeof pending[number]) => {
+                try {
+                  await dusmintApi.acceptVendorOrder(target.partId, activeVendorId);
+                  applyCommandExecution(parsed);
+                  setLastExecutedCommand({
+                    ...parsed,
+                    userFeedbackEn: `Order #${target.orderCode} accepted!`,
+                    userFeedbackHi: `ऑर्डर #${target.orderCode} स्वीकार कर लिया गया है।`,
+                  });
+                  speakConfirmationAloud(`Order ${target.orderCode} accepted.`);
+                } catch {
+                  speakConfirmationAloud('Could not accept that order.');
+                }
+              };
+
+              const requested = parsed.orderCodeRequested
+                ? pending.find((o) =>
+                    String(o.orderCode || '').toUpperCase().includes(
+                      parsed.orderCodeRequested!.replace('#', '').toUpperCase()
+                    )
+                  )
+                : null;
+
+              if (pending.length === 1 || requested) {
+                const target = requested || pending[0];
+                setPendingConfirmation({
+                  title: `Accept Order #${target.orderCode}?`,
+                  prompt: `${target.items?.length || 0} item(s) • Payout ₹${Math.round((target.netPayoutPaise ?? target.subtotalPaise) / 100)}`,
+                  onConfirm: () => {
+                    setPendingConfirmation(null);
+                    void acceptRealOrder(target);
+                  },
+                  onCancel: () => {
+                    setPendingConfirmation(null);
+                    speakConfirmationAloud('Action cancelled.');
+                  },
+                });
+                speakConfirmationAloud(`Accept order ${target.orderCode}?`);
+                return;
+              }
+
+              setPendingConfirmation({
+                title: 'Which order would you like to accept?',
+                prompt: `You have ${pending.length} pending orders. Please select one:`,
+                options: pending.slice(0, 4).map((ord) => ({
+                  label: `#${ord.orderCode} (${ord.items?.length || 0} items · ₹${Math.round((ord.netPayoutPaise ?? ord.subtotalPaise) / 100)})`,
+                  onSelect: () => {
+                    setPendingConfirmation(null);
+                    void acceptRealOrder(ord);
+                  },
+                })),
+                onCancel: () => {
+                  setPendingConfirmation(null);
+                  speakConfirmationAloud('Action cancelled.');
+                },
+              });
+              speakConfirmationAloud('Which order would you like to accept?');
+            })
+            .catch(() => {
+              speakConfirmationAloud('Could not check pending orders.');
+            });
           return;
         }
+      }
+
+      if (parsed.action === 'EARNINGS_CHECK') {
+        const activeVendorId = useVendorAuthStore.getState().activeVendor?.id;
+        applyCommandExecution(parsed);
+        if (activeVendorId) {
+          dusmintApi
+            .getVendorEarnings(activeVendorId, 'today')
+            .then((earnings) => {
+              const netRs = Math.round((earnings?.todayNetIncomePaise ?? earnings?.netPayoutPendingPaise ?? 0) / 100);
+              const count = earnings?.todayDeliveredCount ?? earnings?.todayOrdersCount ?? 0;
+              const enText = `Today's live earnings are ₹${netRs} across ${count} order(s).`;
+              const hiText = `आज की कुल कमाई ₹${netRs} है (${count} ऑर्डर)।`;
+              setLastExecutedCommand({
+                ...parsed,
+                userFeedbackEn: enText,
+                userFeedbackHi: hiText,
+              });
+              speakConfirmationAloud(enText);
+            })
+            .catch(() => {
+              speakConfirmationAloud('Could not load earnings right now.');
+            });
+        }
+        return;
       }
 
       // 2. Low-Impact Actions (Add Stock, Price Update, etc.): Auto-execute with 5s Undo buffer

@@ -169,7 +169,7 @@ export const VendorDetailSheet: React.FC<Props> = ({
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>PAN Card</Text>
                 <Text style={styles.infoValue}>
-                  {vendor?.pan_number || 'Not submitted'}
+                  {(vendor as any)?.panMasked || vendor?.pan_number || 'Not submitted'}
                 </Text>
               </View>
               <View style={styles.divider} />
@@ -580,7 +580,13 @@ export const VendorDetailSheet: React.FC<Props> = ({
               <View style={styles.divider} />
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Support Email</Text>
-                <Text style={styles.infoValue}>partners@dusmint.com</Text>
+                <TouchableOpacity
+                  onPress={() => Linking.openURL('mailto:team.dusmint@gmail.com?subject=DusMint%20Partner%20Support').catch(() => {})}
+                >
+                  <Text style={[styles.infoValue, { color: '#047A36', textDecorationLine: 'underline' }]}>
+                    team.dusmint@gmail.com
+                  </Text>
+                </TouchableOpacity>
               </View>
               <View style={styles.divider} />
               <View style={styles.infoRow}>
@@ -642,6 +648,23 @@ export const VendorDetailSheet: React.FC<Props> = ({
             <Text style={styles.hintText}>
               DusMint merchant partner rules are straightforward and transparent. Keep your store online during active delivery slots and receive daily settlements.
             </Text>
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <TouchableOpacity
+                style={[styles.actionBtn, { flex: 1, marginTop: 0 }]}
+                activeOpacity={0.85}
+                onPress={() => Linking.openURL('https://riksho.com/terms').catch(() => {})}
+              >
+                <Text style={styles.actionBtnText}>Terms of Service</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionBtn, { flex: 1, marginTop: 0, backgroundColor: '#0F172A' }]}
+                activeOpacity={0.85}
+                onPress={() => Linking.openURL('https://riksho.com/privacy').catch(() => {})}
+              >
+                <Text style={styles.actionBtnText}>Privacy Policy</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         );
 

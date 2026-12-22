@@ -315,7 +315,7 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
         />
 
         {/* 4. App Version Footer */}
-        <VendorAppFooter version="1.0.0" build="42" />
+        <VendorAppFooter />
 
         {/* Bottom padding to clear floating tab bar */}
         <View style={{ height: 110 }} />

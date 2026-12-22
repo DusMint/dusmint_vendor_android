@@ -22,11 +22,6 @@ interface LayoutRect {
 const LANGUAGES = [
   { id: 'en', name: 'English', localName: 'English' },
   { id: 'hi', name: 'Hindi', localName: 'हिंदी' },
-  { id: 'bn', name: 'Bengali', localName: 'বাংলা' },
-  { id: 'mr', name: 'Marathi', localName: 'मराठी' },
-  { id: 'te', name: 'Telugu', localName: 'తెలుగు' },
-  { id: 'ta', name: 'Tamil', localName: 'தமிழ்' },
-  { id: 'kn', name: 'Kannada', localName: 'ಕನ್ನಡ' },
 ];
 
 const TRANSLATIONS: Record<string, { title: string; subtitle: string; continue: string }> = {

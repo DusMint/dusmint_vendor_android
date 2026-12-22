@@ -1,14 +1,21 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, NativeModules } from 'react-native';
+import Constants from 'expo-constants';
 
 interface Props {
   version?: string;
   build?: string;
 }
 
+const NATIVE_UPDATE_CONSTANTS = NativeModules?.InAppUpdate?.getConstants?.();
+const RESOLVED_VERSION =
+  String(NATIVE_UPDATE_CONSTANTS?.versionName || Constants.expoConfig?.version || '1.0.9');
+const RESOLVED_BUILD =
+  String(NATIVE_UPDATE_CONSTANTS?.versionCode || Constants.expoConfig?.android?.versionCode || '10');
+
 export const VendorAppFooter: React.FC<Props> = ({
-  version = '1.0.0',
-  build = '42',
+  version = RESOLVED_VERSION,
+  build = RESOLVED_BUILD,
 }) => {
   return (
     <View style={styles.container}>
