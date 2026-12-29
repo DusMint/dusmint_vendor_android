@@ -110,7 +110,7 @@ export const MedicalComplianceFields: React.FC<MedicalComplianceFieldsProps> = (
         <Text style={styles.fieldLabel}>DRUG LICENSE NO. (FORM 20 / 21) *</Text>
         <TextInput
           style={styles.input}
-          placeholder="e.g. MP-BHP-20-12345"
+          placeholder="Enter Drug License number"
           placeholderTextColor="#94A3B8"
           value={drugLicenseNo}
           onChangeText={onChangeDrugLicenseNo}

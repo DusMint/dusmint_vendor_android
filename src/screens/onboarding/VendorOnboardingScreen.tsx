@@ -374,7 +374,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         <Text style={styles.fieldLabel}>PAN CARD NUMBER *</Text>
         <TextInput
           style={styles.textInput}
-          placeholder="e.g. ABCDE1234F"
+          placeholder="Enter 10-character PAN number"
           placeholderTextColor="#94A3B8"
           value={panNumber}
           onChangeText={(t) => setPanNumber(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
@@ -383,7 +383,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         />
         {panNumber.length > 0 && !isPanValid ? (
           <Text style={{ fontFamily: 'PlusJakartaSans-Medium', fontSize: 12, color: '#DC2626', marginTop: 4 }}>
-            Enter a valid 10-character PAN (e.g. ABCDE1234F)
+            Enter a valid 10-character PAN number
           </Text>
         ) : null}
       </View>

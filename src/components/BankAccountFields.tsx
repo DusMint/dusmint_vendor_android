@@ -128,7 +128,7 @@ export const BankAccountFields: React.FC<Props> = ({
       return;
     }
     if (!ifscValid) {
-      setVerifyError('Enter a valid 11-character IFSC code (e.g. HDFC0001234).');
+      setVerifyError('Enter a valid 11-character IFSC code.');
       return;
     }
 
@@ -242,7 +242,7 @@ export const BankAccountFields: React.FC<Props> = ({
         <View style={styles.inputWrap}>
           <TextInput
             style={styles.input}
-            placeholder="e.g. HDFC0001234"
+            placeholder="Enter 11-character IFSC code"
             placeholderTextColor="#94A3B8"
             autoCapitalize="characters"
             maxLength={11}

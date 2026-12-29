@@ -225,7 +225,7 @@ export const EditVendorModal: React.FC<Props> = ({
     const aadhaarChanged = trimmedAadhaar.length > 0;
 
     if ((panChanged || !hasExistingKyc) && !validatePanNumber(trimmedPan)) {
-      setError('Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F)');
+      setError('Please enter a valid 10-character PAN Card number');
       return;
     }
     if ((aadhaarChanged || !hasExistingKyc) && !validateAadhaarNumber(trimmedAadhaar)) {
@@ -435,7 +435,7 @@ export const EditVendorModal: React.FC<Props> = ({
                     setShopName(t);
                     setError('');
                   }}
-                  placeholder="e.g. Gupta Traders"
+                  placeholder="Enter your shop name"
                   placeholderTextColor="#94A3B8"
                 />
               </View>
@@ -450,7 +450,7 @@ export const EditVendorModal: React.FC<Props> = ({
                     setOwnerName(t);
                     setError('');
                   }}
-                  placeholder="e.g. Sumit Shaw"
+                  placeholder="Enter owner full name"
                   placeholderTextColor="#94A3B8"
                 />
               </View>
@@ -467,7 +467,7 @@ export const EditVendorModal: React.FC<Props> = ({
                     setPanNumber(t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10));
                     setError('');
                   }}
-                  placeholder={vendor?.pan_number ? 'Leave blank to keep existing PAN' : 'e.g. ABCDE1234F'}
+                  placeholder={vendor?.pan_number ? 'Leave blank to keep existing PAN' : 'Enter 10-character PAN number'}
                   placeholderTextColor="#94A3B8"
                   autoCapitalize="characters"
                   maxLength={10}
@@ -564,7 +564,7 @@ export const EditVendorModal: React.FC<Props> = ({
                     setAddress(t);
                     setError('');
                   }}
-                  placeholder="e.g. Shop 4, Main Market, Kalkaji"
+                  placeholder="Enter complete shop address"
                   placeholderTextColor="#94A3B8"
                   multiline
                 />
