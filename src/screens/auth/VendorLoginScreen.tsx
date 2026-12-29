@@ -24,18 +24,40 @@ import { dusmintApi } from '../../api-client/client';
 import { armGoogleSmsConsent } from '../../utils/GoogleSmsConsent';
 import { IndiaFlag } from './widgets/IndiaFlag';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
 export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [containerHeight, setContainerHeight] = useState(windowHeight);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const idleContainerHeightRef = useRef(windowHeight);
   const keyboardOffsetAnim = useRef(new Animated.Value(0)).current;
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const [isBlockedModalOpen, setIsBlockedModalOpen] = useState(false);
+
+  const [lockedBgSize, setLockedBgSize] = useState(() => {
+    const screen = Dimensions.get('screen');
+    return {
+      width: Math.max(windowWidth, screen.width),
+      height: Math.max(windowHeight, screen.height),
+    };
+  });
+
+  useEffect(() => {
+    if (!isKeyboardVisible) {
+      const screen = Dimensions.get('screen');
+      setLockedBgSize({
+        width: Math.max(windowWidth, screen.width),
+        height: Math.max(windowHeight, screen.height),
+      });
+      if (containerHeight > 0) {
+        idleContainerHeightRef.current = containerHeight;
+      }
+    }
+  }, [windowWidth, windowHeight, containerHeight, isKeyboardVisible]);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     setContainerHeight(e.nativeEvent.layout.height);
@@ -46,33 +68,34 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
     const showSub = Keyboard.addListener(showEvent, (e) => {
-      const kbHeight = e.endCoordinates.height;
-      const isNativeResized =
-        Platform.OS === 'android' && windowHeight - containerHeight > 100;
-      const targetOffset = isNativeResized
-        ? 0
-        : kbHeight + (Platform.OS === 'android' ? 6 : 0);
-
-      Animated.timing(keyboardOffsetAnim, {
-        toValue: targetOffset,
-        duration: Platform.OS === 'ios' ? (e.duration || 250) : 200,
-        useNativeDriver: true,
-      }).start();
+      setIsKeyboardVisible(true);
+      setKeyboardHeight(e.endCoordinates.height);
     });
 
-    const hideSub = Keyboard.addListener(hideEvent, (e) => {
-      Animated.timing(keyboardOffsetAnim, {
-        toValue: 0,
-        duration: Platform.OS === 'ios' ? (e.duration || 200) : 160,
-        useNativeDriver: true,
-      }).start();
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setIsKeyboardVisible(false);
+      setKeyboardHeight(0);
     });
 
     return () => {
       showSub.remove();
       hideSub.remove();
     };
-  }, [containerHeight, keyboardOffsetAnim, windowHeight]);
+  }, []);
+
+  useEffect(() => {
+    const osShrunkHeight = Math.max(0, idleContainerHeightRef.current - containerHeight);
+    const neededShift = isKeyboardVisible
+      ? Math.max(0, keyboardHeight - osShrunkHeight) +
+        (Platform.OS === 'android' && osShrunkHeight < 40 ? 6 : 0)
+      : 0;
+
+    Animated.timing(keyboardOffsetAnim, {
+      toValue: neededShift,
+      duration: isKeyboardVisible ? 200 : 160,
+      useNativeDriver: true,
+    }).start();
+  }, [containerHeight, isKeyboardVisible, keyboardHeight, keyboardOffsetAnim]);
 
   const submitPhone = async (phoneDigits: string) => {
     if (phoneDigits.length < 10 || loading) return;
@@ -119,14 +142,9 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
     submitPhone(phone);
   };
 
-  // Riksho-style bottom padding with negative margin to ensure continuous backdrop
-  // when lifted smoothly above the software keyboard
-  const bottomSheetPadding =
-    Platform.OS === 'ios'
-      ? Math.max(insets.bottom, 24)
-      : insets.bottom > 0
-        ? insets.bottom + 14
-        : 24;
+  const isCompactWidth = windowWidth <= 340;
+  const isTenDigitsReady = phone.replace(/[^0-9]/g, '').length === 10;
+  const bottomMargin = isKeyboardVisible ? 12 : Math.max(insets.bottom, 12);
 
   return (
     <View style={styles.keyboardAvoidRoot} onLayout={onLayout}>
@@ -134,31 +152,36 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
         <View style={styles.screenContainer}>
           <StatusBar style="dark" />
 
-          {/* 1. Full-bleed background image with fresh groceries (Clean, no shadows, no overlays) */}
+          {/* 1. Full-bleed locked background image */}
           <Image
             source={require('../../../assets/images/login_bg.jpg')}
-            style={styles.bgImage}
+            style={[
+              styles.bgImage,
+              { width: lockedBgSize.width, height: lockedBgSize.height },
+            ]}
             resizeMode="cover"
           />
 
-          {/* 2. Top Flexible Spacer (Collapses smoothly when keyboard pushes sheet upward) */}
+          {/* 2. Top Flexible Spacer */}
           <View style={styles.topSpacer} />
 
-          {/* 3. Bottom Sheet Drawer Pinned Above Keypad */}
+          {/* 3. Floating Rounded Login Card synced with DusMint Customer App */}
           <Animated.View
             style={[
               styles.sheetCard,
               {
-                paddingBottom: bottomSheetPadding,
+                marginBottom: bottomMargin,
+                paddingHorizontal: isCompactWidth ? 16 : 20,
                 transform: [{ translateY: Animated.multiply(keyboardOffsetAnim, -1) }],
               },
+              isKeyboardVisible && styles.sheetCardKeyboard,
             ]}
           >
-            {/* 1. DusMint Word Logo + Change Language Quick Link */}
+            {/* 1. DusMint Wordmark + Change Language Quick Link */}
             <View style={styles.wordLogoRow}>
               <Image
                 source={require('../../../assets/images/dusmint_wordmark.png')}
-                style={styles.wordmarkImage}
+                style={[styles.wordmarkImage, { marginLeft: -10 }]}
                 resizeMode="contain"
               />
               <TouchableOpacity
@@ -170,12 +193,14 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
               </TouchableOpacity>
             </View>
 
-            {/* 2. Unbolded single-line subtext */}
+            {/* 2. Card heading */}
             <Text style={styles.sheetSubtitle} numberOfLines={1} adjustsFontSizeToFit>
               Enter your mobile number to get started
             </Text>
 
-            <Text style={styles.inputCaption}>MOBILE NUMBER</Text>
+            <Text style={[styles.inputCaption, isKeyboardVisible && styles.inputCaptionKeyboard]}>
+              PHONE NUMBER
+            </Text>
 
             {/* Phone Input with +91 and India Flag */}
             <View
@@ -196,12 +221,16 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
                 style={styles.phoneInput}
                 value={phone}
                 onChangeText={handlePhoneChange}
-                placeholder="Enter 10-digit number"
-                placeholderTextColor="#94A3B8"
-                keyboardType="phone-pad"
+                placeholder="Enter mobile number"
+                placeholderTextColor="#5B6F6B"
+                keyboardType="number-pad"
                 maxLength={10}
-                selectionColor="#22C55E"
+                selectionColor="#047A36"
                 returnKeyType="done"
+                autoFocus={false}
+                autoCorrect={false}
+                textContentType="telephoneNumber"
+                autoComplete="tel-national"
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setIsFocused(false)}
                 onSubmitEditing={handleContinue}
@@ -215,33 +244,35 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
             )}
 
             {/* Continue Button */}
-            <TouchableOpacity
-              style={[
-                styles.continueBtn,
-                (phone.length < 10 || loading) && styles.continueBtnDisabled,
-              ]}
-              activeOpacity={0.85}
-              disabled={loading || phone.length < 10}
-              onPress={handleContinue}
-            >
-              {loading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.continueBtnText}>CONTINUE</Text>
-              )}
-            </TouchableOpacity>
+            <View style={[styles.buttonContainer, isKeyboardVisible && styles.buttonContainerKeyboard]}>
+              <TouchableOpacity
+                style={[
+                  styles.continueBtn,
+                  (!isTenDigitsReady || loading) && styles.continueBtnDisabled,
+                ]}
+                activeOpacity={0.85}
+                disabled={loading || !isTenDigitsReady}
+                onPress={handleContinue}
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.continueBtnText}>Continue</Text>
+                )}
+              </TouchableOpacity>
+            </View>
 
-            <Text style={styles.termsNote}>
-              By continuing, you agree to DusMint Partner{' '}
+            <Text style={[styles.termsNote, isKeyboardVisible && styles.termsNoteKeyboard]}>
+              By continuing, you agree to our{' '}
               <Text
-                style={{ color: '#047A36', textDecorationLine: 'underline' }}
+                style={styles.termsLink}
                 onPress={() => Linking.openURL('https://riksho.com/terms').catch(() => {})}
               >
                 Terms of Service
               </Text>{' '}
-              and{' '}
+              &{' '}
               <Text
-                style={{ color: '#047A36', textDecorationLine: 'underline' }}
+                style={styles.termsLink}
                 onPress={() => Linking.openURL('https://riksho.com/privacy').catch(() => {})}
               >
                 Privacy Policy
@@ -295,61 +326,73 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT,
   },
   topSpacer: {
     flex: 1,
   },
   sheetCard: {
+    marginHorizontal: 12,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 22,
-    paddingTop: 28,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 12,
+    borderRadius: 28,
+    paddingTop: 20,
+    paddingBottom: 20,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: -8 },
+        shadowOpacity: 0.25,
+        shadowRadius: 30,
+      },
+      android: {
+        elevation: 16,
+      },
+    }),
+  },
+  sheetCardKeyboard: {
+    paddingTop: 18,
+    paddingBottom: 14,
   },
   wordLogoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   changeLangLink: {
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans-SemiBold',
     color: '#047A36',
     textDecorationLine: 'underline',
   },
   wordmarkImage: {
-    width: 108,
+    width: 124,
     height: 36,
   },
   sheetSubtitle: {
     fontSize: 15,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#334155',
-    lineHeight: 22,
-    letterSpacing: -0.2,
+    color: '#10302B',
+    lineHeight: 20,
   },
   inputCaption: {
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans-Medium',
-    letterSpacing: 0.8,
-    color: '#334155',
-    marginTop: 20,
+    fontSize: 11,
+    fontFamily: 'PlusJakartaSans-Bold',
+    letterSpacing: 0.88,
+    color: '#3B514C',
+    marginTop: 14,
     marginBottom: 8,
+    textTransform: 'uppercase',
+  },
+  inputCaptionKeyboard: {
+    marginTop: 10,
+    marginBottom: 6,
   },
   inputBox: {
-    height: 56,
+    height: 54,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#CFE0DA',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -359,23 +402,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   inputBoxError: {
-    borderColor: '#EF4444',
-    backgroundColor: '#FEF2F2',
+    borderColor: '#C62828',
+    backgroundColor: '#FFFFFF',
   },
   countryPrefix: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 44,
   },
   countryCode: {
     fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#0F172A',
+    fontFamily: 'PlusJakartaSans-Bold',
+    color: '#10302B',
     marginLeft: 8,
+    includeFontPadding: false,
   },
   verticalDivider: {
     width: 1,
     height: 24,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: '#DCE8E4',
     marginHorizontal: 12,
   },
   phoneInput: {
@@ -383,8 +428,9 @@ const styles = StyleSheet.create({
     height: '100%',
     fontSize: 16,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#0F172A',
+    color: '#10302B',
     padding: 0,
+    includeFontPadding: false,
   },
   errorBox: {
     marginTop: 6,
@@ -393,39 +439,44 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#EF4444',
+    color: '#C62828',
+  },
+  buttonContainer: {
+    marginTop: 14,
+  },
+  buttonContainerKeyboard: {
+    marginTop: 12,
   },
   continueBtn: {
-    height: 54,
+    height: 56,
     borderRadius: 16,
     backgroundColor: '#047A36',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 20,
-    shadowColor: '#047A36',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 3,
   },
   continueBtnDisabled: {
-    backgroundColor: 'rgba(4, 122, 54, 0.45)',
-    shadowOpacity: 0,
-    elevation: 0,
+    backgroundColor: '#A8DFC2',
   },
   continueBtnText: {
     color: '#FFFFFF',
-    fontSize: 16.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    letterSpacing: 1,
+    fontSize: 16,
+    fontFamily: 'PlusJakartaSans-ExtraBold',
+    letterSpacing: 0.4,
   },
   termsNote: {
-    fontSize: 13,
+    fontSize: 11,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#475569',
+    color: '#5B6F6B',
     textAlign: 'center',
     marginTop: 14,
-    lineHeight: 18,
+    lineHeight: 16,
+  },
+  termsNoteKeyboard: {
+    marginTop: 10,
+  },
+  termsLink: {
+    color: '#10302B',
+    fontFamily: 'PlusJakartaSans-Bold',
   },
   blockedBackdrop: {
     flex: 1,

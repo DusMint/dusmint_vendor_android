@@ -22,6 +22,12 @@ interface LayoutRect {
 const LANGUAGES = [
   { id: 'en', name: 'English', localName: 'English' },
   { id: 'hi', name: 'Hindi', localName: 'हिंदी' },
+  { id: 'bn', name: 'Bengali', localName: 'বাংলা' },
+  { id: 'mr', name: 'Marathi', localName: 'मराठी' },
+  { id: 'te', name: 'Telugu', localName: 'తెలుగు' },
+  { id: 'ta', name: 'Tamil', localName: 'தமிழ்' },
+  { id: 'kn', name: 'Kannada', localName: 'ಕನ್ನಡ' },
+  { id: 'gu', name: 'Gujarati', localName: 'ગુજરાતી' },
 ];
 
 const TRANSLATIONS: Record<string, { title: string; subtitle: string; continue: string }> = {
@@ -59,6 +65,11 @@ const TRANSLATIONS: Record<string, { title: string; subtitle: string; continue: 
     title: 'ಭಾಷೆಯನ್ನು ಆರಿಸಿ',
     subtitle: 'ನಿಮ್ಮ ಡಸ್ಮಿಂಟ್ ಅಂಗಡಿಯನ್ನು ನಿರ್ವಹಿಸಲು ನಿಮ್ಮ ಆದ್ಯತೆಯ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
     continue: 'ಮುಂದುವರಿಸಿ',
+  },
+  gu: {
+    title: 'ભાષા પસંદ કરો',
+    subtitle: 'તમારી ડસમિન્ટ દુકાન ચલાવવા માટે તમારી પસંદગીની ભાષા પસંદ કરો.',
+    continue: 'ચાલુ રાખો',
   },
 };
 
@@ -121,7 +132,8 @@ export const LanguageSelectScreen: React.FC<{ navigation: any }> = ({ navigation
   };
 
   const handleContinue = () => {
-    setLanguage(selectedLang);
+    // Only English & Hindi translations are currently wired across the app; other cards fall back cleanly to English
+    setLanguage(selectedLang === 'hi' ? 'hi' : 'en');
     navigation.replace('VendorLogin');
   };
 
