@@ -92,6 +92,8 @@ export class DusmintApiClient {
     category?: string;
     streetAddress: string;
     address: string;
+    city?: string;
+    area?: string;
     lat?: number;
     lng?: number;
     shopPhotoUrls?: string[];
@@ -314,6 +316,10 @@ export class DusmintApiClient {
       category?: string;
       streetAddress?: string;
       address?: string;
+      city?: string;
+      area?: string;
+      lat?: number;
+      lng?: number;
       shopPhotoUrls?: string[];
       drugLicenseNo?: string;
       pharmacistName?: string;

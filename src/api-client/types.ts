@@ -167,6 +167,7 @@ export interface VendorProfileInfo {
   category: string;
   cluster_id?: string;
   is_open?: boolean;
+  has_active_subscription?: boolean;
   score?: number;
   commission_pct?: number;
   bank_or_upi?: string;

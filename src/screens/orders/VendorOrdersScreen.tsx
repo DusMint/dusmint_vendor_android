@@ -163,9 +163,13 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     if (!vid) return;
     try {
       const res = await dusmintApi.getVendorActiveSubscription(vid);
-      hasActivePackRef.current = Boolean(res?.active);
+      const isActive = Boolean(res?.active);
+      hasActivePackRef.current = isActive;
+      if (!isActive && useVendorAuthStore.getState().isStoreOpen) {
+        setStoreOpen(false);
+      }
     } catch {}
-  }, [activeVendor?.id, selectedVendorId]);
+  }, [activeVendor?.id, selectedVendorId, setStoreOpen]);
 
   useFocusEffect(
     useCallback(() => {
@@ -246,6 +250,9 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
         if (profile) {
           useVendorAuthStore.getState().setActiveVendor(profile);
           setSelectedVendorId(profile.id);
+          if (typeof profile.has_active_subscription === 'boolean') {
+            hasActivePackRef.current = profile.has_active_subscription;
+          }
         }
       })
       .catch(() => {});

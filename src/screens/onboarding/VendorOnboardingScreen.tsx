@@ -69,6 +69,8 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const category = selectedCategories.join(',');
   const [streetAddress, setStreetAddress] = useState('');
   const [address, setAddress] = useState('');
+  const [detectedCity, setDetectedCity] = useState('');
+  const [detectedArea, setDetectedArea] = useState('');
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [shopPhotoUri, setShopPhotoUri] = useState<string | null>(null);
@@ -88,6 +90,8 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   const [kycError, setKycError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [isExitModalOpen, setIsExitModalOpen] = useState(false);
+  const [isActivatedModalOpen, setIsActivatedModalOpen] = useState(false);
 
   // Step completions
   const isPanValid = validatePanNumber(panNumber);
@@ -138,6 +142,12 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       const result = await reverseGeocodeWithOla(currentLat, currentLng);
       if (result.address) {
         setAddress(result.address);
+      }
+      if (result.city) {
+        setDetectedCity(result.city);
+      }
+      if (result.area) {
+        setDetectedArea(result.area);
       }
     } catch {
       Alert.alert('Location Error', 'Unable to fetch current GPS. Please type the address manually.');
@@ -215,6 +225,8 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         category,
         streetAddress: streetAddress.trim(),
         address: address.trim(),
+        ...(detectedCity ? { city: detectedCity } : {}),
+        ...(detectedArea ? { area: detectedArea } : {}),
         ...(lat !== null && lng !== null ? { lat, lng } : {}),
         shopPhotoUrls: shopPhotoUri ? [shopPhotoUri] : [],
         accountNumber: verifiedBank!.accountNumber,
@@ -259,6 +271,8 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         category: payload.category,
         lat: payload.lat,
         lng: payload.lng,
+        cluster_city: res.vendor?.cluster_city || detectedCity || undefined,
+        cluster_name: res.vendor?.cluster_name || undefined,
         shop_photo_urls: payload.shopPhotoUrls,
         is_open: true,
         ...(hasMedicineCategory
@@ -277,16 +291,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
 
       if (res.success) {
         setHasActiveVendor(true);
-        Alert.alert(
-          'Dukaan Activated!',
-          'Your shop has been onboarded successfully. You are now live on DusMint!',
-          [
-            {
-              text: 'Enter Dukaan',
-              onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] }),
-            },
-          ]
-        );
+        setIsActivatedModalOpen(true);
       } else {
         setHasActiveVendor(true);
         navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] });
@@ -302,15 +307,9 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
     }
   };
 
-  // Exit App handler
+  // Exit App handler (custom in-UI modal)
   const handleExitApp = () => {
-    Alert.alert('Close App', 'Do you want to exit DusMint? Your progress will be saved.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Close App',
-        onPress: () => BackHandler.exitApp(),
-      },
-    ]);
+    setIsExitModalOpen(true);
   };
 
   // Hardware back press listener: exits current sub-step or prompts to close the app
@@ -961,6 +960,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         visible={isLogoutModalOpen}
         transparent
         animationType="fade"
+        statusBarTranslucent
         onRequestClose={() => setIsLogoutModalOpen(false)}
       >
         <View style={styles.logoutOverlay}>
@@ -992,6 +992,80 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
                 <Text style={styles.logoutConfirmText}>Log Out</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* In-UI Back Press / Close App Confirmation Modal */}
+      <Modal
+        visible={isExitModalOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setIsExitModalOpen(false)}
+      >
+        <View style={styles.logoutOverlay}>
+          <View style={styles.logoutCard}>
+            <View style={styles.logoutIconCircle}>
+              <Ionicons name="exit-outline" size={24} color="#DC2626" />
+            </View>
+            <Text style={styles.logoutTitle}>Close DusMint?</Text>
+            <Text style={styles.logoutSubtitle}>
+              Your onboarding progress is saved. You can continue anytime.
+            </Text>
+            <View style={styles.logoutBtnRow}>
+              <TouchableOpacity
+                style={styles.logoutCancelBtn}
+                onPress={() => setIsExitModalOpen(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.logoutCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.logoutConfirmBtn}
+                onPress={() => {
+                  setIsExitModalOpen(false);
+                  BackHandler.exitApp();
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.logoutConfirmText}>Close App</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* In-UI Dukaan Activated Success Modal */}
+      <Modal
+        visible={isActivatedModalOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => {
+          setIsActivatedModalOpen(false);
+          navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] });
+        }}
+      >
+        <View style={styles.logoutOverlay}>
+          <View style={styles.logoutCard}>
+            <View style={styles.activatedIconCircle}>
+              <Ionicons name="checkmark-circle" size={30} color="#047A36" />
+            </View>
+            <Text style={styles.logoutTitle}>Dukaan Activated!</Text>
+            <Text style={styles.logoutSubtitle}>
+              Your shop has been onboarded successfully. You are now live on DusMint.
+            </Text>
+            <TouchableOpacity
+              style={styles.activatedConfirmBtn}
+              onPress={() => {
+                setIsActivatedModalOpen(false);
+                navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] });
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.logoutConfirmText}>Enter Dukaan</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -1110,6 +1184,24 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#FFFFFF',
+  },
+  activatedIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1.5,
+    borderColor: '#BBF7D0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  activatedConfirmBtn: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: '#047A36',
+    alignItems: 'center',
   },
   progressCard: {
     backgroundColor: '#F8FAFC',

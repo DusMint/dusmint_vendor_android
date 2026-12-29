@@ -8,7 +8,6 @@ import {
   TouchableWithoutFeedback,
   ScrollView,
   Linking,
-  Vibration,
   Platform,
   Animated,
   Image,
@@ -18,15 +17,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { VendorProfileInfo } from '../../../api-client/types';
 import { useVendorAuthStore } from '../../../state/useVendorAuthStore';
 import { categoryIncludesMedicine } from '../../../components/MedicalComplianceFields';
+import { extractCityFromAddress } from '../../../utils/geo';
 
 interface Props {
   visible: boolean;
   optionId: string | null;
   vendor: VendorProfileInfo | null;
-  selectedLanguage: 'en' | 'hi';
   onClose: () => void;
   onOpenEdit: () => void;
-  onSetLanguage: (lang: 'en' | 'hi') => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -34,10 +32,8 @@ export const VendorDetailSheet: React.FC<Props> = ({
   visible,
   optionId,
   vendor,
-  selectedLanguage,
   onClose,
   onOpenEdit,
-  onSetLanguage,
   onShowToast,
 }) => {
   const insets = useSafeAreaInsets();
@@ -112,16 +108,26 @@ export const VendorDetailSheet: React.FC<Props> = ({
     });
   };
 
-  const handleTestChime = () => {
-    Vibration.vibrate([0, 400, 150, 400]);
-    onShowToast('Order alert ringtone tested');
-  };
-
   const handleCallSupport = () => {
     Linking.openURL('tel:18008896468').catch(() => {
       onShowToast('Dialing 1800-889-6468');
     });
   };
+
+  // Never show a mismatched legacy "Patna" cluster city for shops located elsewhere
+  const resolvedCityArea = (() => {
+    const rawClusterCity = String(vendor?.cluster_city || '').trim();
+    const derivedFromAddress = extractCityFromAddress(vendor?.address);
+    const addressText = String(vendor?.address || '');
+    const isLegacyPatnaMismatch =
+      rawClusterCity.toLowerCase() === 'patna' &&
+      addressText.length > 0 &&
+      !/\bpatna\b/i.test(addressText);
+    if (!rawClusterCity || isLegacyPatnaMismatch) {
+      return derivedFromAddress || '';
+    }
+    return rawClusterCity;
+  })();
 
   if (!showModal && !visible) return null;
 
@@ -281,12 +287,12 @@ export const VendorDetailSheet: React.FC<Props> = ({
                   {vendor?.address || 'Address provided during onboarding'}
                 </Text>
               </View>
-              {Boolean(vendor?.cluster_city) && (
+              {Boolean(resolvedCityArea) && (
                 <>
                   <View style={styles.divider} />
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>City / Area</Text>
-                    <Text style={styles.infoValue}>{vendor?.cluster_city}</Text>
+                    <Text style={styles.infoValue}>{resolvedCityArea}</Text>
                   </View>
                 </>
               )}
@@ -401,160 +407,7 @@ export const VendorDetailSheet: React.FC<Props> = ({
           </View>
         );
 
-      // 4. Delivery Slot Timings
-      case 'opt-slots':
-        return (
-          <View>
-            <View style={styles.sheetHeader}>
-              <View style={styles.titleRow}>
-                <View style={styles.headerIconCircle}>
-                  <Ionicons name="time-outline" size={20} color="#0F172A" />
-                </View>
-                <Text style={styles.sheetTitle}>Delivery Slot Timings</Text>
-              </View>
-              <TouchableOpacity onPress={handleDismiss} style={styles.closeBtn}>
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.slotCard}>
-              <View style={styles.slotHeader}>
-                <Text style={styles.slotBadgeMorning}>MORNING BATCH</Text>
-                <Text style={styles.slotTiming}>06:00 AM – 11:00 AM</Text>
-              </View>
-              <Text style={styles.slotSub}>
-                Customer orders start at 06:00 AM. Please keep fresh inventory packed and ready.
-              </Text>
-            </View>
-
-            <View style={[styles.slotCard, { marginTop: 12 }]}>
-              <View style={styles.slotHeader}>
-                <Text style={styles.slotBadgeEvening}>EVENING BATCH</Text>
-                <Text style={styles.slotTiming}>04:00 PM – 09:00 PM</Text>
-              </View>
-              <Text style={styles.slotSub}>
-                Evening customer orders start at 04:00 PM. Hand over packets to delivery riders upon arrival.
-              </Text>
-            </View>
-
-            <View style={[styles.tipBox, { marginTop: 14 }]}>
-              <Ionicons name="cube-outline" size={18} color="#0F172A" style={{ marginRight: 8 }} />
-              <Text style={styles.tipText}>
-                Pack orders promptly so riders can collect and deliver without delays.
-              </Text>
-            </View>
-          </View>
-        );
-
-      // 5. Order Alert Ringtone
-      case 'opt-alarm':
-        return (
-          <View>
-            <View style={styles.sheetHeader}>
-              <View style={styles.titleRow}>
-                <View style={styles.headerIconCircle}>
-                  <Ionicons name="notifications-outline" size={20} color="#0F172A" />
-                </View>
-                <Text style={styles.sheetTitle}>Order Alert Ringtone</Text>
-              </View>
-              <TouchableOpacity onPress={handleDismiss} style={styles.closeBtn}>
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.infoCard}>
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Order Alert</Text>
-                <Text style={[styles.infoValue, { color: '#047A36', fontFamily: 'PlusJakartaSans-Medium' }]}>Active</Text>
-              </View>
-              <View style={styles.divider} />
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Volume & Vibration</Text>
-                <Text style={styles.infoValue}>Maximum Volume + Haptic</Text>
-              </View>
-            </View>
-
-            <Text style={styles.hintText}>
-              Plays a loud ringtone and vibration pattern on every new order so you never miss a customer request, even on silent.
-            </Text>
-
-            <TouchableOpacity
-              style={styles.actionBtn}
-              activeOpacity={0.85}
-              onPress={handleTestChime}
-            >
-              <Ionicons name="volume-high" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-              <Text style={styles.actionBtnText}>Test Ringtone & Sound</Text>
-            </TouchableOpacity>
-          </View>
-        );
-
-      // 6. App Language
-      case 'opt-lang':
-        return (
-          <View>
-            <View style={styles.sheetHeader}>
-              <View style={styles.titleRow}>
-                <View style={styles.headerIconCircle}>
-                  <Ionicons name="globe-outline" size={20} color="#0F172A" />
-                </View>
-                <Text style={styles.sheetTitle}>App Language</Text>
-              </View>
-              <TouchableOpacity onPress={handleDismiss} style={styles.closeBtn}>
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              style={[
-                styles.langOptionCard,
-                selectedLanguage === 'en' && styles.langOptionCardActive,
-              ]}
-              onPress={() => {
-                onSetLanguage('en');
-                onShowToast('Language set to English');
-                handleDismiss();
-              }}
-              activeOpacity={0.8}
-            >
-              <View>
-                <Text style={styles.langOptionTitle}>English</Text>
-                <Text style={styles.langOptionSub}>Standard English interface</Text>
-              </View>
-              {selectedLanguage === 'en' ? (
-                <Ionicons name="checkmark-circle" size={22} color="#047A36" />
-              ) : (
-                <View style={styles.radioEmpty} />
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.langOptionCard,
-                selectedLanguage === 'hi' && styles.langOptionCardActive,
-                { marginTop: 12 },
-              ]}
-              onPress={() => {
-                onSetLanguage('hi');
-                onShowToast('Language switched to Hindi');
-                handleDismiss();
-              }}
-              activeOpacity={0.8}
-            >
-              <View>
-                <Text style={styles.langOptionTitle}>Hindi</Text>
-                <Text style={styles.langOptionSub}>Orders and store in Hindi</Text>
-              </View>
-              {selectedLanguage === 'hi' ? (
-                <Ionicons name="checkmark-circle" size={22} color="#047A36" />
-              ) : (
-                <View style={styles.radioEmpty} />
-              )}
-            </TouchableOpacity>
-          </View>
-        );
-
-      // 7. Help & Support
+      // 4. Help & Support
       case 'opt-support':
         return (
           <View>
@@ -862,83 +715,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontFamily: 'PlusJakartaSans-Medium',
-  },
-  slotCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-  },
-  slotHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  slotBadgeMorning: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#047A36',
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  slotBadgeEvening: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#047A36',
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  slotTiming: {
-    fontFamily: 'PlusJakartaSans-Medium',
-    fontSize: 18,
-    color: '#0F172A',
-  },
-  slotSub: {
-    fontSize: 14.5,
-    color: '#334155',
-    lineHeight: 20,
-    fontFamily: 'PlusJakartaSans-Medium',
-  },
-  langOptionCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-  },
-  langOptionCardActive: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
-  },
-  langOptionTitle: {
-    fontSize: 16.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#0F172A',
-    marginBottom: 2,
-  },
-  langOptionSub: {
-    fontSize: 14,
-    color: '#334155',
-    fontFamily: 'PlusJakartaSans-Medium',
-  },
-  radioEmpty: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
   },
 });

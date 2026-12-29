@@ -18,6 +18,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import { reverseGeocodeWithOla } from '../../../utils/geo';
 import { VendorProfileInfo } from '../../../api-client/types';
 import { dusmintApi } from '../../../api-client/client';
 import { useVendorAuthStore } from '../../../state/useVendorAuthStore';
@@ -77,6 +79,11 @@ export const EditVendorModal: React.FC<Props> = ({
   const [verifiedBank, setVerifiedBank] = useState<BankVerificationResult | null>(null);
   const [streetAddress, setStreetAddress] = useState('');
   const [address, setAddress] = useState('');
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [detectedCity, setDetectedCity] = useState('');
+  const [detectedArea, setDetectedArea] = useState('');
+  const [locating, setLocating] = useState(false);
   const [category, setCategory] = useState('groceries');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [drugLicenseNo, setDrugLicenseNo] = useState('');
@@ -120,6 +127,10 @@ export const EditVendorModal: React.FC<Props> = ({
         setVerifiedBank(null);
         setStreetAddress(vendor.street_address || '');
         setAddress(vendor.address || '');
+        setLat(typeof vendor.lat === 'number' ? vendor.lat : null);
+        setLng(typeof vendor.lng === 'number' ? vendor.lng : null);
+        setDetectedCity(vendor.cluster_city || '');
+        setDetectedArea('');
         setCategory(vendor.category || 'groceries');
         setDrugLicenseNo(vendor.drug_license_no || '');
         setPharmacistName(vendor.pharmacist_name || '');
@@ -206,6 +217,33 @@ export const EditVendorModal: React.FC<Props> = ({
       }
     } catch {
       Alert.alert('Photo Error', 'Could not open image picker.');
+    }
+  };
+
+  const handleDetectGps = async () => {
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Required', 'Please allow location access to detect your shop GPS location.');
+        return;
+      }
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const curLat = loc.coords.latitude;
+      const curLng = loc.coords.longitude;
+      setLat(curLat);
+      setLng(curLng);
+      const result = await reverseGeocodeWithOla(curLat, curLng);
+      if (result.address) {
+        setAddress(result.address);
+      }
+      setDetectedCity(result.city || '');
+      setDetectedArea(result.area || '');
+      setError('');
+    } catch {
+      Alert.alert('Location Error', 'Could not fetch current GPS location. Please edit manually.');
+    } finally {
+      setLocating(false);
     }
   };
 
@@ -299,6 +337,9 @@ export const EditVendorModal: React.FC<Props> = ({
         category,
         streetAddress: streetAddress.trim() || undefined,
         address: address.trim() || undefined,
+        ...(lat !== null && lng !== null ? { lat, lng } : {}),
+        ...(detectedCity ? { city: detectedCity } : {}),
+        ...(detectedArea ? { area: detectedArea } : {}),
         shopPhotoUrls: photoUri ? [photoUri] : undefined,
         ...(hasMedicineCategory
           ? {
@@ -562,12 +603,40 @@ export const EditVendorModal: React.FC<Props> = ({
 
               {/* Shop Address (Auto-Fetched) */}
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Fetched Location Address</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <Text style={[styles.label, { marginBottom: 0 }]}>Fetched Location Address</Text>
+                  <TouchableOpacity
+                    onPress={handleDetectGps}
+                    disabled={locating}
+                    activeOpacity={0.75}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: '#ECFDF5',
+                      borderWidth: 1,
+                      borderColor: '#A7F3D0',
+                      borderRadius: 14,
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                    }}
+                  >
+                    {locating ? (
+                      <ActivityIndicator size="small" color="#047A36" style={{ marginRight: 5 }} />
+                    ) : (
+                      <Ionicons name="locate" size={14} color="#047A36" style={{ marginRight: 4 }} />
+                    )}
+                    <Text style={{ fontSize: 12, fontFamily: 'PlusJakartaSans-SemiBold', color: '#047A36' }}>
+                      {locating ? 'Locating...' : 'Update GPS'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
                 <TextInput
                   style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]}
                   value={address}
                   onChangeText={(t) => {
                     setAddress(t);
+                    setDetectedCity('');
+                    setDetectedArea('');
                     setError('');
                   }}
                   placeholder="Enter complete shop address"

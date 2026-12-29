@@ -107,7 +107,7 @@ export const useVendorAuthStore = create<VendorAuthState>()(
       // If native storage is not compiled into the APK, start hydrated to avoid blocking the UI
       isHydrated: !hasNativeAsyncStorage,
       pendingOrdersCount: 0,
-      isStoreOpen: true,
+      isStoreOpen: false,
       breakUntil: null,
       accountAlert: null,
 
@@ -169,7 +169,7 @@ export const useVendorAuthStore = create<VendorAuthState>()(
           isAuthenticated: true,
           hasActiveVendor,
           activeVendor: vendor || (hasActiveVendor ? state.activeVendor : null),
-          isStoreOpen: vendor?.is_open !== undefined ? vendor.is_open : hasActiveVendor ? state.isStoreOpen : true,
+          isStoreOpen: vendor?.is_open !== undefined ? vendor.is_open : hasActiveVendor ? state.isStoreOpen : false,
           storePhotoUri: photoUri || (hasActiveVendor ? state.storePhotoUri : null),
           selectedLanguage: state.selectedLanguage || user?.preferredLanguage || 'en',
           pendingOrdersCount: 0,
@@ -188,7 +188,7 @@ export const useVendorAuthStore = create<VendorAuthState>()(
           isAuthenticated: false,
           hasActiveVendor: false,
           pendingOrdersCount: 0,
-          isStoreOpen: true,
+          isStoreOpen: false,
           breakUntil: null,
           accountAlert: null,
         });

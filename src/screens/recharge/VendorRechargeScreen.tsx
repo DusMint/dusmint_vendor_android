@@ -503,6 +503,9 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
       } else {
         setActiveSub(null);
         setLiveRemaining('');
+        if (activeRes && activeRes.active === false && useVendorAuthStore.getState().isStoreOpen) {
+          useVendorAuthStore.getState().setStoreOpen(false);
+        }
       }
 
       setHistory(historyRes?.history || []);

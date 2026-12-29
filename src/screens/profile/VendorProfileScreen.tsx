@@ -175,7 +175,7 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
       text: v.name,
       onPress: () => {
         setActiveVendor(v);
-        setStoreOpen(v.is_open ?? true);
+        setStoreOpen(v.is_open ?? false);
         showToast(`Switched to ${v.name}`);
       },
     }));
@@ -235,21 +235,6 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
         id: 'opt-settlement',
         label: 'Payout & Bank Account',
         iconName: 'card-outline',
-      },
-      {
-        id: 'opt-slots',
-        label: 'Delivery Slot Timings',
-        iconName: 'time-outline',
-      },
-      {
-        id: 'opt-alarm',
-        label: 'Order Alert Ringtone',
-        iconName: 'notifications-outline',
-      },
-      {
-        id: 'opt-lang',
-        label: 'App Language',
-        iconName: 'globe-outline',
       },
       {
         id: 'opt-support',
@@ -326,12 +311,8 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
         visible={Boolean(activeDetailOptionId)}
         optionId={activeDetailOptionId}
         vendor={activeVendor}
-        selectedLanguage={selectedLanguage}
         onClose={() => setActiveDetailOptionId(null)}
         onOpenEdit={() => setIsEditModalOpen(true)}
-        onSetLanguage={(lang) => {
-          setLanguage(lang);
-        }}
         onShowToast={showToast}
       />
 
