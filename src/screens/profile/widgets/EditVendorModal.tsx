@@ -175,7 +175,6 @@ export const EditVendorModal: React.FC<Props> = ({
       const options: ImagePicker.ImagePickerOptions = {
         mediaTypes: ['images'],
         allowsEditing: true,
-        aspect: [4, 3],
         quality: 0.35,
         base64: true,
       };
@@ -426,7 +425,7 @@ export const EditVendorModal: React.FC<Props> = ({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
-              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+              keyboardDismissMode="none"
             >
               {/* Shop Name */}
               <View style={styles.inputGroup}>

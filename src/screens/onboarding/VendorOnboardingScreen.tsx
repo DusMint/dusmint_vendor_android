@@ -158,7 +158,6 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       const options: any = {
         mediaTypes: ['images'],
         allowsEditing: true,
-        aspect: [4, 3],
         quality: 0.35,
         base64: true,
       };

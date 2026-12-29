@@ -58,7 +58,6 @@ export const MedicalComplianceFields: React.FC<MedicalComplianceFieldsProps> = (
       const options: any = {
         mediaTypes: ['images'],
         allowsEditing: true,
-        aspect: [4, 3],
         quality: 0.45,
         base64: true,
       };
