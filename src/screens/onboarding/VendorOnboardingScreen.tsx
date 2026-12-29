@@ -84,22 +84,24 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
 
   // UI state
   const [locating, setLocating] = useState(false);
+  const [checkingKyc, setCheckingKyc] = useState(false);
+  const [kycError, setKycError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   // Step completions
   const isPanValid = validatePanNumber(panNumber);
   const isAadhaarValid = validateAadhaarNumber(aadhaarNumber);
-  const isStep1Done = Boolean(ownerName.trim().length >= 2 && isPanValid && isAadhaarValid);
+  const isStep1Done = Boolean(ownerName.trim().length >= 2 && isPanValid && isAadhaarValid && !kycError);
   const isMedicalComplianceDone =
     !hasMedicineCategory ||
     Boolean(drugLicenseNo.trim().length >= 3 && pharmacistName.trim().length >= 2);
   const isStep2Done = Boolean(
     shopName.trim().length >= 2 &&
-      selectedCategories.length > 0 &&
-      streetAddress.trim().length >= 3 &&
-      address.trim().length >= 5 &&
-      isMedicalComplianceDone
+    selectedCategories.length > 0 &&
+    streetAddress.trim().length >= 3 &&
+    address.trim().length >= 5 &&
+    isMedicalComplianceDone
   );
   const isStep3Done = Boolean(shopPhotoUri);
   const isStep4Done = Boolean(
@@ -158,6 +160,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       const options: any = {
         mediaTypes: ['images'],
         allowsEditing: true,
+        aspect: [4, 3],
         quality: 0.35,
         base64: true,
       };
@@ -293,8 +296,8 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       Alert.alert(
         'Onboarding Failed',
         err?.response?.data?.message ||
-          err?.message ||
-          'Could not submit your shop details. Please check your connection and try again.'
+        err?.message ||
+        'Could not submit your shop details. Please check your connection and try again.'
       );
     }
   };
@@ -324,6 +327,31 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
   }, [activeStep]);
+
+  const handleSaveStep1 = async () => {
+    if (!isStep1Done || checkingKyc) return;
+    setKycError('');
+    setCheckingKyc(true);
+    try {
+      await dusmintApi.checkVendorKyc({
+        panNumber: panNumber.trim().toUpperCase(),
+        aadhaarNumber: aadhaarNumber.replace(/\D/g, ''),
+      });
+      setActiveStep(null);
+    } catch (err: any) {
+      if (err?.response?.status === 409) {
+        const msg =
+          err?.response?.data?.message ||
+          'This PAN or Aadhaar number is already registered with another shop on DusMint.';
+        setKycError(msg);
+        Alert.alert('Duplicate KYC Not Allowed', msg);
+      } else {
+        setActiveStep(null);
+      }
+    } finally {
+      setCheckingKyc(false);
+    }
+  };
 
   // =========================================================================
   // SUB-STEP 1: OWNER PROFILE
@@ -376,7 +404,10 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
           placeholder="Enter 10-character PAN number"
           placeholderTextColor="#94A3B8"
           value={panNumber}
-          onChangeText={(t) => setPanNumber(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+          onChangeText={(t) => {
+            setPanNumber(t.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+            if (kycError) setKycError('');
+          }}
           autoCapitalize="characters"
           maxLength={10}
         />
@@ -394,7 +425,10 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
           placeholder="12-digit Aadhaar number"
           placeholderTextColor="#94A3B8"
           value={aadhaarNumber}
-          onChangeText={(t) => setAadhaarNumber(t.replace(/\D/g, ''))}
+          onChangeText={(t) => {
+            setAadhaarNumber(t.replace(/\D/g, ''));
+            if (kycError) setKycError('');
+          }}
           keyboardType="number-pad"
           maxLength={12}
         />
@@ -418,13 +452,26 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
         />
       </View>
 
+      {kycError ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 12, padding: 12, marginBottom: 14 }}>
+          <Ionicons name="alert-circle" size={18} color="#DC2626" />
+          <Text style={{ flex: 1, fontFamily: 'PlusJakartaSans-Medium', fontSize: 12.5, color: '#B91C1C', lineHeight: 18 }}>
+            {kycError}
+          </Text>
+        </View>
+      ) : null}
+
       <TouchableOpacity
-        style={[styles.saveBtn, !isStep1Done && styles.btnDisabled]}
-        disabled={!isStep1Done}
-        onPress={() => setActiveStep(null)}
+        style={[styles.saveBtn, (!isStep1Done || checkingKyc) && styles.btnDisabled]}
+        disabled={!isStep1Done || checkingKyc}
+        onPress={handleSaveStep1}
         activeOpacity={0.85}
       >
-        <Text style={styles.saveBtnText}>SAVE & CONTINUE</Text>
+        {checkingKyc ? (
+          <ActivityIndicator size="small" color="#FFFFFF" />
+        ) : (
+          <Text style={styles.saveBtnText}>SAVE & CONTINUE</Text>
+        )}
       </TouchableOpacity>
     </KeyboardAwareScrollView>
   );

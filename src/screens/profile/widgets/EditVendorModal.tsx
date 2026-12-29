@@ -175,6 +175,7 @@ export const EditVendorModal: React.FC<Props> = ({
       const options: ImagePicker.ImagePickerOptions = {
         mediaTypes: ['images'],
         allowsEditing: true,
+        aspect: [4, 3],
         quality: 0.35,
         base64: true,
       };
@@ -363,9 +364,12 @@ export const EditVendorModal: React.FC<Props> = ({
 
       onProfileUpdated(updatedVendor);
       useVendorAuthStore.getState().setActiveVendor(updatedVendor);
+      if (res.sharedBankWarning && res.sharedBankMessage) {
+        Alert.alert('Shared Bank Account Notice', res.sharedBankMessage);
+      }
       handleDismiss();
     } catch (err: any) {
-      setError(err?.message || 'Network error, could not save profile');
+      setError(err?.response?.data?.message || err?.message || 'Network error, could not save profile');
     } finally {
       setIsSaving(false);
     }

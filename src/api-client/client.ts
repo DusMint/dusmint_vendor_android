@@ -109,8 +109,23 @@ export class DusmintApiClient {
     drugLicenseNo?: string;
     pharmacistName?: string;
     drugLicensePhoto?: string;
-  }): Promise<{ success: boolean; message: string; vendor: any }> {
+  }): Promise<{
+    success: boolean;
+    message: string;
+    vendor: any;
+    sharedBankWarning?: boolean;
+    sharedBankMessage?: string;
+  }> {
     const res = await this.client.post('/vendor/onboarding', data);
+    return res.data;
+  }
+
+  async checkVendorKyc(payload: {
+    vendorId?: string;
+    panNumber?: string;
+    aadhaarNumber?: string;
+  }): Promise<{ success: boolean; available: boolean }> {
+    const res = await this.client.post('/vendor/kyc/check', payload);
     return res.data;
   }
 
@@ -144,6 +159,9 @@ export class DusmintApiClient {
     registeredName: string;
     razorpayContactId?: string | null;
     razorpayFundAccountId?: string | null;
+    sharedBankWarning?: boolean;
+    sharedBankShopCount?: number;
+    sharedBankMessage?: string;
   }> {
     const res = await this.client.post('/vendor/bank/verify', payload);
     return res.data;
@@ -301,7 +319,12 @@ export class DusmintApiClient {
       pharmacistName?: string;
       drugLicensePhoto?: string;
     }
-  ): Promise<{ success: boolean; vendor: any }> {
+  ): Promise<{
+    success: boolean;
+    vendor: any;
+    sharedBankWarning?: boolean;
+    sharedBankMessage?: string;
+  }> {
     const res = await this.client.patch(
       '/vendor/profile',
       { vendorId, ...payload },

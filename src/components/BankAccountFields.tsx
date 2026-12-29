@@ -20,6 +20,8 @@ export interface BankVerificationResult {
   method?: string;
   razorpayContactId?: string | null;
   razorpayFundAccountId?: string | null;
+  sharedBankWarning?: boolean;
+  sharedBankMessage?: string;
 }
 
 interface Props {
@@ -153,6 +155,8 @@ export const BankAccountFields: React.FC<Props> = ({
           method: res.method,
           razorpayContactId: res.razorpayContactId,
           razorpayFundAccountId: res.razorpayFundAccountId,
+          sharedBankWarning: Boolean(res.sharedBankWarning),
+          sharedBankMessage: res.sharedBankMessage,
         });
       } else {
         setVerifyError('Bank account check did not succeed. Please double-check details.');
@@ -310,6 +314,12 @@ export const BankAccountFields: React.FC<Props> = ({
             <Text style={styles.verifiedBranch}>
               {verifiedBank.ifscCode} • {verifiedBank.branchName}
             </Text>
+          ) : null}
+          {verifiedBank.sharedBankWarning && verifiedBank.sharedBankMessage ? (
+            <View style={styles.sharedBankNotice}>
+              <Ionicons name="warning-outline" size={15} color="#B45309" />
+              <Text style={styles.sharedBankNoticeText}>{verifiedBank.sharedBankMessage}</Text>
+            </View>
           ) : null}
         </View>
       ) : (
@@ -480,5 +490,24 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#475569',
     marginTop: 2,
+  },
+  sharedBankNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 10,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  sharedBankNoticeText: {
+    flex: 1,
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#92400E',
+    lineHeight: 17,
   },
 });
