@@ -33,6 +33,7 @@ import {
   ACCOUNT_REGEX,
   IFSC_REGEX,
 } from '../../../components/BankAccountFields';
+import { useKeyboardHeight } from '../../../components/KeyboardAwareScrollView';
 
 interface Props {
   visible: boolean;
@@ -57,6 +58,7 @@ export const EditVendorModal: React.FC<Props> = ({
   onProfileUpdated,
 }) => {
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
   const bottomInset = Math.max(insets.bottom + 12, Platform.OS === 'android' ? 28 : 20);
 
   const [showModal, setShowModal] = useState(visible);
@@ -380,7 +382,7 @@ export const EditVendorModal: React.FC<Props> = ({
       onRequestClose={handleDismiss}
       statusBarTranslucent
     >
-      <View style={styles.modalRoot}>
+      <View style={[styles.modalRoot, keyboardHeight > 0 && { paddingBottom: keyboardHeight }]}>
         {/* Full-screen static dark backdrop that ONLY smoothly fades in */}
         <TouchableWithoutFeedback onPress={handleDismiss}>
           <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]} />
@@ -391,7 +393,7 @@ export const EditVendorModal: React.FC<Props> = ({
           style={[
             styles.sheet,
             {
-              paddingBottom: bottomInset,
+              paddingBottom: keyboardHeight > 0 ? 12 : bottomInset,
               transform: [{ translateY: slideAnim }],
             },
           ]}
@@ -424,6 +426,7 @@ export const EditVendorModal: React.FC<Props> = ({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
             >
               {/* Shop Name */}
               <View style={styles.inputGroup}>

@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { dusmintApi } from '../../api-client/client';
+import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 
 export const VendorPackScreen: React.FC<{ navigation: any; route: any }> = ({
   navigation,
@@ -172,7 +173,7 @@ export const VendorPackScreen: React.FC<{ navigation: any; route: any }> = ({
         </View>
       </View>
 
-      <ScrollView
+      <KeyboardAwareScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
@@ -295,7 +296,7 @@ export const VendorPackScreen: React.FC<{ navigation: any; route: any }> = ({
             </Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* Complete Button with Safe Area Bottom */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom > 0 ? insets.bottom + 12 : 20 }]}>

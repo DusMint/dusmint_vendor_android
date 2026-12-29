@@ -31,6 +31,7 @@ import {
   validatePanNumber,
   validateAadhaarNumber,
 } from '../../components/BankAccountFields';
+import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 
 // Safe dynamic loader to prevent fatal crash if running an older APK without ExponentImagePicker compiled
 let ImagePicker: any = null;
@@ -329,10 +330,9 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
   // SUB-STEP 1: OWNER PROFILE
   // =========================================================================
   const renderStep1 = () => (
-    <ScrollView
+    <KeyboardAwareScrollView
       style={styles.subStepScroll}
       contentContainerStyle={styles.subStepContent}
-      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
       {/* Header beside back icon, no description below */}
@@ -427,17 +427,16 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       >
         <Text style={styles.saveBtnText}>SAVE & CONTINUE</Text>
       </TouchableOpacity>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 
   // =========================================================================
   // SUB-STEP 2: SHOP DETAILS & LOCATION
   // =========================================================================
   const renderStep2 = () => (
-    <ScrollView
+    <KeyboardAwareScrollView
       style={styles.subStepScroll}
       contentContainerStyle={styles.subStepContent}
-      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
       {/* Header beside back icon, no description below */}
@@ -628,14 +627,14 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       >
         <Text style={styles.saveBtnText}>SAVE & CONTINUE</Text>
       </TouchableOpacity>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 
   // =========================================================================
   // SUB-STEP 3: SHOP PHOTO
   // =========================================================================
   const renderStep3 = () => (
-    <ScrollView
+    <KeyboardAwareScrollView
       style={styles.subStepScroll}
       contentContainerStyle={styles.subStepContent}
       showsVerticalScrollIndicator={false}
@@ -712,17 +711,16 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       >
         <Text style={styles.saveBtnText}>SAVE & CONTINUE</Text>
       </TouchableOpacity>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 
   // =========================================================================
   // SUB-STEP 4: PAYOUT & BANK ACCOUNT (3-Field Bank Form + Verification)
   // =========================================================================
   const renderStep4 = () => (
-    <ScrollView
+    <KeyboardAwareScrollView
       style={styles.subStepScroll}
       contentContainerStyle={styles.subStepContent}
-      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
@@ -757,7 +755,7 @@ export const VendorOnboardingScreen: React.FC<VendorOnboardingProps> = ({
       >
         <Text style={styles.saveBtnText}>CONFIRM & SAVE BANK ACCOUNT</Text>
       </TouchableOpacity>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 
   // =========================================================================

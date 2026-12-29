@@ -27,6 +27,7 @@ import { useVendorStockStore } from '../../state/useVendorStockStore';
 import { subscribeVendorInventory } from '../../services/realtimeInventory';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { VendorStockSkeleton } from '../../ui/components/SkeletonLoader';
+import { useKeyboardHeight } from '../../components/KeyboardAwareScrollView';
 
 // Categories Filter - Limited strictly to Vegetables, Fruits, Meat, Dairy
 const CATEGORIES = ['All', 'Vegetables', 'Fruits', 'Meat', 'Dairy'] as const;
@@ -81,6 +82,7 @@ const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
   onUpdatePriceAndUnit,
   onDeleteItem,
 }) => {
+  const keyboardHeight = useKeyboardHeight();
   const [customGramInput, setCustomGramInput] = useState('');
   const [priceInput, setPriceInput] = useState('');
   const [unitInput, setUnitInput] = useState('');
@@ -119,13 +121,18 @@ const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalOverlay}
+        style={[styles.modalOverlay, keyboardHeight > 0 && { paddingBottom: keyboardHeight }]}
       >
         <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={onClose} />
-        <View style={styles.modalContent}>
+        <ScrollView
+          style={[styles.modalContent, { flexGrow: 0 }]}
+          contentContainerStyle={{ paddingBottom: 12 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {/* Header */}
           <View style={styles.modalHeaderRow}>
             <View>
@@ -271,7 +278,7 @@ const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
               <Text style={styles.modalDoneBtnText}>Done</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );

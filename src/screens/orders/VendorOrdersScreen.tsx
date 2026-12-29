@@ -28,6 +28,7 @@ import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { subscribeVendorOrders } from '../../services/realtimeOrders';
 import { addNewOrderPushListener, registerVendorPushToken } from '../../services/pushNotifications';
 import { VendorOrdersSkeleton } from '../../ui/components/SkeletonLoader';
+import { useKeyboardHeight } from '../../components/KeyboardAwareScrollView';
 
 // Format real-time date and time without seconds (e.g. "Mon 23 Nov, 6:54 pm")
 const formatCurrentDateTime = (date: Date): string => {
@@ -102,6 +103,7 @@ const formatAcceptRemaining = (deadlineIso?: string | null, nowMs: number = Date
 
 export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
   const user = useVendorAuthStore((s) => s.user);
   const activeVendor = useVendorAuthStore((s) => s.activeVendor);
   const isStoreOpen = useVendorAuthStore((s) => s.isStoreOpen);
@@ -1264,7 +1266,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
         statusBarTranslucent
         onRequestClose={() => setShortageOrder(null)}
       >
-        <View style={styles.modalBackdrop}>
+        <View style={[styles.modalBackdrop, keyboardHeight > 0 && { paddingBottom: keyboardHeight }]}>
           <TouchableOpacity
             style={StyleSheet.absoluteFill}
             activeOpacity={1}
