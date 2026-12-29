@@ -13,7 +13,6 @@ import {
   NativeModules,
 } from 'react-native';
 import Constants from 'expo-constants';
-import { Ionicons } from '@expo/vector-icons';
 
 const NATIVE_CONSTANTS = NativeModules?.InAppUpdate?.getConstants?.();
 const LOCAL_VERSION_CODE =
@@ -35,13 +34,19 @@ export function ForceUpdateGate() {
   const [config, setConfig] = useState<VersionConfig | null>(null);
   const hasTriggeredSoftUpdateRef = useRef(false);
   const hasTriggeredForceSheetRef = useRef(false);
+  const didDismissInAppSheetRef = useRef(false);
 
   const tryPlayInAppUpdate = useCallback(async (isImmediate: boolean): Promise<boolean> => {
     try {
       const mod = NativeModules?.InAppUpdate;
       if (!mod?.checkAndStartUpdate) return false;
       const res = await mod.checkAndStartUpdate(isImmediate);
-      return Boolean(res?.started);
+      const started = Boolean(res?.started);
+      if (isImmediate && started && res?.accepted === false) {
+        didDismissInAppSheetRef.current = true;
+        return false;
+      }
+      return started;
     } catch {
       return false;
     }
@@ -74,10 +79,7 @@ export function ForceUpdateGate() {
         }
       } else {
         setUpdateRequired(false);
-        if (
-          data.latest_version_code > LOCAL_VERSION_CODE &&
-          !hasTriggeredSoftUpdateRef.current
-        ) {
+        if (!hasTriggeredSoftUpdateRef.current) {
           hasTriggeredSoftUpdateRef.current = true;
           tryPlayInAppUpdate(false);
         }
@@ -112,8 +114,10 @@ export function ForceUpdateGate() {
   }
 
   const handleUpdatePress = async () => {
-    const startedInApp = await tryPlayInAppUpdate(true);
-    if (startedInApp) return;
+    if (!didDismissInAppSheetRef.current) {
+      const startedInApp = await tryPlayInAppUpdate(true);
+      if (startedInApp) return;
+    }
 
     const storeUrl = config?.store_url || 'market://details?id=com.dusmint.vendor';
     const webUrl = config?.web_url || 'https://play.google.com/store/apps/details?id=com.dusmint.vendor';
@@ -130,129 +134,127 @@ export function ForceUpdateGate() {
     }
   };
 
+  const headerText = config?.title?.trim() || 'Update required';
+  const bodyText =
+    config?.message?.trim() ||
+    'You are using an older version of the app. For better performance and new features, update the app';
+
   return (
-    <View style={styles.overlay}>
-      <StatusBar barStyle="light-content" backgroundColor="#047A36" />
-      <View style={styles.card}>
-        <View style={styles.iconContainer}>
-          <Image
-            source={require('../../../assets/vendor_logo_new.png')}
-            style={styles.logoImage}
-            resizeMode="contain"
-          />
+    <View style={styles.screen}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <View style={styles.content}>
+        <Image
+          source={require('../../../assets/images/update_required.png')}
+          style={styles.illustration}
+          resizeMode="contain"
+        />
+
+        {/* Segmented Emerald Accent Line */}
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLong} />
+          <View style={styles.dividerShort} />
+          <View style={styles.dividerTiny} />
+          <View style={styles.dividerLong} />
         </View>
 
-        <Text style={styles.title}>{config?.title || 'Update Required'}</Text>
-        <Text style={styles.titleHi}>नया अपडेट उपलब्ध है</Text>
+        <Text style={styles.title}>{headerText}</Text>
 
-        <View style={styles.copyBlock}>
-          <Text style={styles.message}>
-            {config?.message || 'Please update DusMint Partner to get new orders.'}
-          </Text>
-          <Text style={styles.messageHi}>
-            नए ऑर्डर पाने के लिए कृपया ऐप अपडेट करें।
-          </Text>
-        </View>
+        <Text style={styles.message}>{bodyText}</Text>
 
         <TouchableOpacity
           style={styles.updateButton}
           onPress={handleUpdatePress}
           activeOpacity={0.85}
         >
-          <Ionicons name="logo-google-playstore" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-          <Text style={styles.updateButtonText}>Update Now  •  अभी अपडेट करें</Text>
+          <Text style={styles.updateButtonText}>UPDATE NOW</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
+const DUSMINT_ACCENT = '#047A36';
+
 const styles = StyleSheet.create({
-  overlay: {
+  screen: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15, 23, 42, 0.78)',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
+    paddingHorizontal: 32,
     zIndex: 99999,
     elevation: 999,
   },
-  card: {
+  content: {
     width: '100%',
-    maxWidth: 350,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingVertical: 26,
-    paddingHorizontal: 22,
+    maxWidth: 340,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.25,
-    shadowRadius: 20,
-    elevation: 16,
   },
-  iconContainer: {
-    width: 68,
-    height: 68,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  illustration: {
+    width: 196,
+    height: 196,
+    marginBottom: 42,
+  },
+  dividerRow: {
+    width: '82%',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
-    marginBottom: 14,
-    overflow: 'hidden',
+    gap: 6,
+    marginBottom: 22,
   },
-  logoImage: {
-    width: '100%',
-    height: '100%',
+  dividerLong: {
+    flex: 1,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: DUSMINT_ACCENT,
+  },
+  dividerShort: {
+    width: 24,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: DUSMINT_ACCENT,
+  },
+  dividerTiny: {
+    width: 10,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: DUSMINT_ACCENT,
   },
   title: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 20,
     color: '#0F172A',
-    marginBottom: 2,
+    marginBottom: 10,
     textAlign: 'center',
-  },
-  titleHi: {
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 13,
-    color: '#047A36',
-    marginBottom: 14,
-    textAlign: 'center',
-  },
-  copyBlock: {
-    alignItems: 'center',
-    marginBottom: 22,
-    gap: 6,
   },
   message: {
     fontFamily: 'PlusJakartaSans-Medium',
-    fontSize: 14,
-    color: '#475569',
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  messageHi: {
-    fontFamily: 'PlusJakartaSans-Regular',
     fontSize: 13.5,
     color: '#64748B',
     textAlign: 'center',
     lineHeight: 20,
+    marginBottom: 30,
+    paddingHorizontal: 8,
   },
   updateButton: {
-    width: '100%',
+    width: '76%',
+    minWidth: 210,
     height: 48,
-    borderRadius: 14,
-    backgroundColor: '#047A36',
-    flexDirection: 'row',
+    borderRadius: 10,
+    backgroundColor: DUSMINT_ACCENT,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: DUSMINT_ACCENT,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.24,
+    shadowRadius: 8,
+    elevation: 4,
   },
   updateButtonText: {
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 14.5,
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 13.5,
+    letterSpacing: 0.8,
     color: '#FFFFFF',
   },
 });
