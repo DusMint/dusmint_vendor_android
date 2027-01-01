@@ -208,7 +208,7 @@ export const VendorProfileHeader: React.FC<Props> = ({
       </Modal>
 
       {/* 3-Dot Popup Menu Modal */}
-      <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
+      <Modal visible={menuVisible} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
         <TouchableWithoutFeedback onPress={() => setMenuVisible(false)}>
           <View style={styles.menuOverlay}>
             <TouchableWithoutFeedback>

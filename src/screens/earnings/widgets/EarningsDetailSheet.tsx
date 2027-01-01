@@ -35,7 +35,7 @@ export const EarningsDetailSheet: React.FC<Props> = ({
   onShowToast,
 }) => {
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 16);
+  const bottomInset = Math.max(insets.bottom, 24) + 8;
 
   const [showModal, setShowModal] = useState(visible);
   const fadeAnim = useRef(new Animated.Value(0)).current;

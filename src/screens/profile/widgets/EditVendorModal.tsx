@@ -61,7 +61,7 @@ export const EditVendorModal: React.FC<Props> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
-  const bottomInset = Math.max(insets.bottom + 12, Platform.OS === 'android' ? 28 : 20);
+  const bottomInset = Math.max(insets.bottom, 24) + 12;
 
   const [showModal, setShowModal] = useState(visible);
   const wasVisibleRef = useRef(false);

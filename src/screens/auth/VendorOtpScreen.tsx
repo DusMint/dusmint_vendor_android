@@ -4,23 +4,23 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
   TouchableWithoutFeedback,
   Keyboard,
-  ScrollView,
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { dusmintApi } from '../../api-client/client';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { OtpInputBoxes } from './widgets/OtpInputBoxes';
 import { startGoogleSmsConsent, armGoogleSmsConsent } from '../../utils/GoogleSmsConsent';
+import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
 
 export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ route, navigation }) => {
+  const insets = useSafeAreaInsets();
   const phone = route.params?.phone || '';
   const [otp, setOtp] = useState('');
   const [timer, setTimer] = useState(45);
@@ -133,15 +133,16 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
       <StatusBar style="dark" />
 
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-        <KeyboardAvoidingView
-          style={styles.keyboardAvoid}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        <KeyboardAwareScrollView
+          containerStyle={styles.keyboardAvoid}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom, 20) + 16 },
+          ]}
+          extraBottomPadding={20}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
             {/* Top Back Navigation */}
             <TouchableOpacity
               style={styles.backButton}
@@ -220,8 +221,7 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
                 <Text style={styles.verifyButtonText}>CONTINUE</Text>
               )}
             </TouchableOpacity>
-          </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
       </TouchableWithoutFeedback>
     </SafeAreaView>
   );

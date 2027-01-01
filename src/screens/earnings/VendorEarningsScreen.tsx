@@ -470,6 +470,7 @@ export const VendorEarningsScreen: React.FC<{ navigation?: any }> = ({ navigatio
       <Modal
         visible={Boolean(selectedOrderDetail)}
         transparent
+        statusBarTranslucent
         animationType="fade"
         onRequestClose={() => setSelectedOrderDetail(null)}
       >

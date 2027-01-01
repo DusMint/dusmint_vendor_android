@@ -126,7 +126,7 @@ export const VendorPayoutScreen: React.FC<Props> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       <SafeAreaView style={styles.container} edges={['top']}>
         <StatusBar barStyle="dark-content" />
 
@@ -273,6 +273,7 @@ export const VendorPayoutScreen: React.FC<Props> = ({
           <View
             style={[
               styles.toastContainer,
+              { bottom: Math.max(insets.bottom, 16) + 12 },
               toastNotice.isError && { backgroundColor: '#DC2626' },
             ]}
           >
@@ -287,7 +288,7 @@ export const VendorPayoutScreen: React.FC<Props> = ({
         )}
 
         {/* Confirmation Modal for Instant Payout */}
-        <Modal visible={confirmModalVisible} transparent animationType="fade" onRequestClose={() => setConfirmModalVisible(false)}>
+        <Modal visible={confirmModalVisible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmModalVisible(false)}>
           <View style={styles.modalOverlay}>
             <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={() => setConfirmModalVisible(false)} />
             <View style={styles.modalContent}>

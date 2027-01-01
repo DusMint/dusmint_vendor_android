@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme/colors';
 import { Typography } from '../theme/typography';
 import { BorderRadius, Spacing, Shadows } from '../theme/spacing';
@@ -23,12 +24,13 @@ export const CartStickyBar: React.FC<CartStickyBarProps> = ({
   onPressViewCart,
   style,
 }) => {
+  const insets = useSafeAreaInsets();
   if (totalItems <= 0) return null;
 
   const totalRupees = (totalPaise / 100).toFixed(0);
 
   return (
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, { bottom: Math.max(insets.bottom, 16) }, style]}>
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={onPressViewCart}

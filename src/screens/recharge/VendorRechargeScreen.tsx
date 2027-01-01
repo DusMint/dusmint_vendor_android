@@ -1352,7 +1352,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
           style={[
             styles.toastWrapper,
             {
-              bottom: 12,
+              bottom: 40,
               opacity: toastOpacityAnim,
               transform: [{ translateY: toastSlideAnim }],
             },

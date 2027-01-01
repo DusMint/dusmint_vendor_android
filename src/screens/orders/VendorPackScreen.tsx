@@ -174,7 +174,10 @@ export const VendorPackScreen: React.FC<{ navigation: any; route: any }> = ({
       </View>
 
       <KeyboardAwareScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: (insets.bottom > 0 ? insets.bottom : 16) + 96 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Step 1: Item Checkoff */}

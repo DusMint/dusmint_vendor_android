@@ -320,6 +320,7 @@ export const AddMasterCatalogueModal: React.FC<Props> = ({
   onClose,
   onAddItem,
 }) => {
+  const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
@@ -453,7 +454,7 @@ export const AddMasterCatalogueModal: React.FC<Props> = ({
   );
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       <SafeAreaView style={styles.container} edges={['top']}>
         <StatusBar barStyle="dark-content" />
 
@@ -536,7 +537,10 @@ export const AddMasterCatalogueModal: React.FC<Props> = ({
             data={filteredCatalogue}
             keyExtractor={(item) => item.id}
             renderItem={renderCatalogueItem}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[
+              styles.listContent,
+              { paddingBottom: Math.max(insets.bottom, 16) + 24 },
+            ]}
             showsVerticalScrollIndicator={false}
             initialNumToRender={8}
             maxToRenderPerBatch={8}
@@ -547,7 +551,6 @@ export const AddMasterCatalogueModal: React.FC<Props> = ({
                 Found {filteredCatalogue.length} matching items
               </Text>
             }
-            ListFooterComponent={<View style={{ height: 60 }} />}
           />
         )}
 
@@ -555,12 +558,16 @@ export const AddMasterCatalogueModal: React.FC<Props> = ({
         <Modal
           visible={Boolean(configuringItem)}
           transparent
+          statusBarTranslucent
           animationType="fade"
           onRequestClose={() => setConfiguringItem(null)}
         >
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.dialogBackdrop}
+            style={[
+              styles.dialogBackdrop,
+              { paddingVertical: Math.max(insets.bottom, 20) },
+            ]}
           >
             <View style={styles.dialogCard}>
               <View style={styles.dialogHeader}>

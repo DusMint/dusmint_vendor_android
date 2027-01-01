@@ -1204,7 +1204,12 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
             activeOpacity={1}
             onPress={() => setShowBreakModal(false)}
           />
-          <View style={styles.breakSheet}>
+          <View
+            style={[
+              styles.breakSheet,
+              { paddingBottom: Math.max(insets.bottom, 20) + 12 },
+            ]}
+          >
             <View style={styles.breakSheetHandle} />
             <View style={styles.breakHeaderRow}>
               <View style={{ flex: 1 }}>
@@ -1285,7 +1290,15 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
             activeOpacity={1}
             onPress={() => setShortageOrder(null)}
           />
-          <View style={styles.breakSheet}>
+          <View
+            style={[
+              styles.breakSheet,
+              {
+                paddingBottom:
+                  keyboardHeight > 0 ? 16 : Math.max(insets.bottom, 20) + 12,
+              },
+            ]}
+          >
             <View style={styles.breakSheetHandle} />
             <View style={styles.breakHeaderRow}>
               <View style={{ flex: 1 }}>

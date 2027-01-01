@@ -11,6 +11,7 @@ import {
   Modal,
   TouchableOpacity,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { dusmintApi } from '../../api-client/client';
@@ -29,6 +30,7 @@ interface Props {
 }
 
 export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
   const user = useVendorAuthStore((s) => s.user);
   const persistedVendor = useVendorAuthStore((s) => s.activeVendor);
   const setActiveVendorInStore = useVendorAuthStore((s) => s.setActiveVendor);
@@ -279,7 +281,9 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
       >
         {/* 1. Header with Gradient, Dukaan info, Language Pill & 3-dot Menu */}
         {profileLoading && !activeVendor ? (
-          <VendorProfileHeaderSkeleton />
+          <View style={{ paddingTop: Math.max(insets.top, StatusBar.currentHeight || 24) }}>
+            <VendorProfileHeaderSkeleton />
+          </View>
         ) : (
           <VendorProfileHeader
             vendor={activeVendor}
@@ -332,6 +336,7 @@ export const VendorProfileScreen: React.FC<Props> = ({ navigation }) => {
       <Modal
         visible={isLogoutModalOpen}
         transparent
+        statusBarTranslucent
         animationType="fade"
         onRequestClose={() => setIsLogoutModalOpen(false)}
       >
@@ -393,7 +398,7 @@ const styles = StyleSheet.create({
   },
   toastContainer: {
     position: 'absolute',
-    bottom: 24,
+    bottom: 40,
     alignSelf: 'center',
     backgroundColor: '#1E293B',
     flexDirection: 'row',

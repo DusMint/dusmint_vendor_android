@@ -13,6 +13,7 @@ import {
   PermissionsAndroid,
   DeviceEventEmitter,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
   isGoogleSpeechAvailable,
@@ -71,6 +72,7 @@ function generateVoiceSealQr(partId: string): string {
 }
 
 export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRecharge }) => {
+  const insets = useSafeAreaInsets();
   const [hasResult, setHasResult] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [lastExecutedCommand, setLastExecutedCommand] = useState<ParsedVendorCommand | null>(null);
@@ -878,6 +880,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
           style={[
             styles.resultDrawerSheet,
             {
+              paddingBottom: Math.max(insets.bottom, 20) + 12,
               transform: [{ translateY: sheetSlideAnim }],
             },
           ]}
@@ -900,143 +903,150 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
             </TouchableOpacity>
           </View>
 
-          {/* 1. What was asked */}
-          <View style={styles.askedSection}>
-            <Text style={styles.sectionHeaderLabel}>WHAT YOU ASKED</Text>
-            <View style={styles.askedQuoteCard}>
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color="#047A36" style={{ marginRight: 8, marginTop: 2 }} />
-              <Text style={styles.askedQuoteText}>"{transcript}"</Text>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ paddingBottom: 4 }}
+          >
+            {/* 1. What was asked */}
+            <View style={styles.askedSection}>
+              <Text style={styles.sectionHeaderLabel}>WHAT YOU ASKED</Text>
+              <View style={styles.askedQuoteCard}>
+                <Ionicons name="chatbubble-ellipses-outline" size={18} color="#047A36" style={{ marginRight: 8, marginTop: 2 }} />
+                <Text style={styles.askedQuoteText}>"{transcript}"</Text>
+              </View>
             </View>
-          </View>
 
-          {/* 2. What's been done / confirmation / error */}
-          <View style={styles.doneSection}>
-            <Text style={styles.sectionHeaderLabel}>
-              {isWarningCard ? 'ATTENTION' : pendingConfirmation ? 'CONFIRM ACTION' : 'ACTION TAKEN'}
-            </Text>
+            {/* 2. What's been done / confirmation / error */}
+            <View style={styles.doneSection}>
+              <Text style={styles.sectionHeaderLabel}>
+                {isWarningCard ? 'ATTENTION' : pendingConfirmation ? 'CONFIRM ACTION' : 'ACTION TAKEN'}
+              </Text>
 
-            {lastExecutedCommand && !pendingConfirmation ? (
-              <View style={[styles.actionDoneCard, isWarningCard && styles.actionWarningCard]}>
-                <View style={styles.doneHeaderRow}>
-                  <Ionicons
-                    name={isWarningCard ? 'alert-circle' : 'checkmark-circle'}
-                    size={22}
-                    color={isWarningCard ? '#D97706' : '#047A36'}
-                    style={{ marginRight: 10 }}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.doneActionTitle}>{displayFeedback}</Text>
-                    {lastExecutedCommand.matchedItemNameEn && !isWarningCard && (
-                      <Text style={styles.doneActionEn}>
-                        Item: {lastExecutedCommand.matchedItemNameEn}
-                      </Text>
+              {lastExecutedCommand && !pendingConfirmation ? (
+                <View style={[styles.actionDoneCard, isWarningCard && styles.actionWarningCard]}>
+                  <View style={styles.doneHeaderRow}>
+                    <Ionicons
+                      name={isWarningCard ? 'alert-circle' : 'checkmark-circle'}
+                      size={22}
+                      color={isWarningCard ? '#D97706' : '#047A36'}
+                      style={{ marginRight: 10 }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.doneActionTitle}>{displayFeedback}</Text>
+                      {lastExecutedCommand.matchedItemNameEn && !isWarningCard && (
+                        <Text style={styles.doneActionEn}>
+                          Item: {lastExecutedCommand.matchedItemNameEn}
+                        </Text>
+                      )}
+                    </View>
+
+                    {undoState && !isWarningCard && (
+                      <TouchableOpacity style={styles.undoBtn} onPress={handleUndo} activeOpacity={0.8}>
+                        <Ionicons name="arrow-undo" size={14} color="#DC2626" style={{ marginRight: 4 }} />
+                        <Text style={styles.undoBtnText}>Undo ({undoTimerSeconds}s)</Text>
+                      </TouchableOpacity>
                     )}
                   </View>
 
-                  {undoState && !isWarningCard && (
-                    <TouchableOpacity style={styles.undoBtn} onPress={handleUndo} activeOpacity={0.8}>
-                      <Ionicons name="arrow-undo" size={14} color="#DC2626" style={{ marginRight: 4 }} />
-                      <Text style={styles.undoBtnText}>Undo ({undoTimerSeconds}s)</Text>
+                  {requiresRecharge && onOpenRecharge && (
+                    <TouchableOpacity
+                      style={styles.rechargeCtaBtn}
+                      activeOpacity={0.85}
+                      onPress={onOpenRecharge}
+                    >
+                      <Ionicons name="flash" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+                      <Text style={styles.rechargeCtaText}>Go to Recharge</Text>
                     </TouchableOpacity>
                   )}
+
+                  {undoState && !isWarningCard && (
+                    <View style={styles.progressBarBg}>
+                      <Animated.View
+                        style={[
+                          styles.progressBarFill,
+                          {
+                            width: undoProgressAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: ['0%', '100%'],
+                            }),
+                          },
+                        ]}
+                      />
+                    </View>
+                  )}
                 </View>
-
-                {requiresRecharge && onOpenRecharge && (
-                  <TouchableOpacity
-                    style={styles.rechargeCtaBtn}
-                    activeOpacity={0.85}
-                    onPress={onOpenRecharge}
-                  >
-                    <Ionicons name="flash" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-                    <Text style={styles.rechargeCtaText}>Go to Recharge</Text>
-                  </TouchableOpacity>
-                )}
-
-                {undoState && !isWarningCard && (
-                  <View style={styles.progressBarBg}>
-                    <Animated.View
-                      style={[
-                        styles.progressBarFill,
-                        {
-                          width: undoProgressAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: ['0%', '100%'],
-                          }),
-                        },
-                      ]}
-                    />
+              ) : pendingConfirmation ? (
+                <View style={styles.confirmCard}>
+                  <View style={styles.confirmHeaderRow}>
+                    <Ionicons name="help-circle" size={22} color="#D97706" style={{ marginRight: 8 }} />
+                    <Text style={styles.confirmTitle}>{pendingConfirmation.title}</Text>
                   </View>
-                )}
-              </View>
-            ) : pendingConfirmation ? (
-              <View style={styles.confirmCard}>
-                <View style={styles.confirmHeaderRow}>
-                  <Ionicons name="help-circle" size={22} color="#D97706" style={{ marginRight: 8 }} />
-                  <Text style={styles.confirmTitle}>{pendingConfirmation.title}</Text>
-                </View>
-                <Text style={styles.confirmPrompt}>{pendingConfirmation.prompt}</Text>
+                  <Text style={styles.confirmPrompt}>{pendingConfirmation.prompt}</Text>
 
-                {pendingConfirmation.options ? (
-                  <View style={styles.optionsList}>
-                    {pendingConfirmation.options.map((opt, i) => (
+                  {pendingConfirmation.options ? (
+                    <View style={styles.optionsList}>
+                      {pendingConfirmation.options.map((opt, i) => (
+                        <TouchableOpacity
+                          key={i}
+                          style={styles.optionBtn}
+                          onPress={opt.onSelect}
+                          activeOpacity={0.8}
+                        >
+                          <Ionicons name="receipt-outline" size={16} color="#047A36" style={{ marginRight: 6 }} />
+                          <Text style={styles.optionBtnText}>{opt.label}</Text>
+                        </TouchableOpacity>
+                      ))}
                       <TouchableOpacity
-                        key={i}
-                        style={styles.optionBtn}
-                        onPress={opt.onSelect}
+                        style={styles.cancelBtnWide}
+                        onPress={pendingConfirmation.onCancel}
                         activeOpacity={0.8}
                       >
-                        <Ionicons name="receipt-outline" size={16} color="#047A36" style={{ marginRight: 6 }} />
-                        <Text style={styles.optionBtnText}>{opt.label}</Text>
+                        <Text style={styles.cancelBtnText}>✕ Cancel</Text>
                       </TouchableOpacity>
-                    ))}
-                    <TouchableOpacity
-                      style={styles.cancelBtnWide}
-                      onPress={pendingConfirmation.onCancel}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.cancelBtnText}>✕ Cancel</Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <View style={styles.confirmActionRow}>
-                    <TouchableOpacity
-                      style={styles.cancelConfirmBtn}
-                      onPress={pendingConfirmation.onCancel}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.cancelConfirmBtnText}>✕ No</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.acceptConfirmBtn}
-                      onPress={pendingConfirmation.onConfirm}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.acceptConfirmBtnText}>
-                        {pendingConfirmation.confirmLabel || '✓ Yes'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-            ) : null}
-          </View>
+                    </View>
+                  ) : (
+                    <View style={styles.confirmActionRow}>
+                      <TouchableOpacity
+                        style={styles.cancelConfirmBtn}
+                        onPress={pendingConfirmation.onCancel}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.cancelConfirmBtnText}>✕ No</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.acceptConfirmBtn}
+                        onPress={pendingConfirmation.onConfirm}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.acceptConfirmBtnText}>
+                          {pendingConfirmation.confirmLabel || '✓ Yes'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              ) : null}
+            </View>
 
-          {/* 3. Quick Commands */}
-          <View style={styles.chipsSectionResult}>
-            <Text style={styles.chipsSectionLabel}>QUICK COMMANDS</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-              {QUICK_COMMANDS.map((chip, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  style={styles.chipItem}
-                  onPress={() => handleChipCommand(chip.text)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.chipText}>{chip.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+            {/* 3. Quick Commands */}
+            <View style={styles.chipsSectionResult}>
+              <Text style={styles.chipsSectionLabel}>QUICK COMMANDS</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+                {QUICK_COMMANDS.map((chip, idx) => (
+                  <TouchableOpacity
+                    key={idx}
+                    style={styles.chipItem}
+                    onPress={() => handleChipCommand(chip.text)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.chipText}>{chip.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          </ScrollView>
 
           {/* 4. Action Buttons */}
           <View style={styles.bottomActionRow}>
@@ -1073,6 +1083,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
+    maxHeight: '86%',
     paddingTop: 10,
     paddingHorizontal: 20,
     paddingBottom: Platform.OS === 'ios' ? 34 : 22,

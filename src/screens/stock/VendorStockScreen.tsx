@@ -82,6 +82,7 @@ const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
   onUpdatePriceAndUnit,
   onDeleteItem,
 }) => {
+  const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const [customGramInput, setCustomGramInput] = useState('');
   const [priceInput, setPriceInput] = useState('');
@@ -128,8 +129,17 @@ const QuickWeightAdjustModal: React.FC<QuickWeightModalProps> = ({
       >
         <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={onClose} />
         <ScrollView
-          style={[styles.modalContent, { flexGrow: 0 }]}
-          contentContainerStyle={{ paddingBottom: 12 }}
+          style={[
+            styles.modalContent,
+            {
+              flexGrow: 0,
+              maxHeight: '85%',
+              paddingBottom: 0,
+            },
+          ]}
+          contentContainerStyle={{
+            paddingBottom: keyboardHeight > 0 ? 12 : Math.max(insets.bottom, 20) + 12,
+          }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >

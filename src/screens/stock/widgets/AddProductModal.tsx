@@ -13,6 +13,7 @@ import {
   Alert,
   Vibration,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { VendorStockItem } from '../../../api-client/types';
@@ -286,6 +287,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   onClose,
   onAddItem,
 }) => {
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [priceText, setPriceText] = useState('');
   const [stockText, setStockText] = useState('10');
@@ -508,7 +510,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
-        style={styles.backdrop}
+        style={[
+          styles.backdrop,
+          {
+            paddingTop: Math.max(insets.top, 12),
+            paddingBottom: Math.max(insets.bottom, 16) + 8,
+          },
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 20 : 0}
       >
@@ -877,7 +885,7 @@ const styles = StyleSheet.create({
   },
   dialogCard: {
     width: '100%',
-    maxHeight: '88%',
+    maxHeight: '94%',
     backgroundColor: '#FFFFFF',
     borderRadius: 22,
     padding: 18,

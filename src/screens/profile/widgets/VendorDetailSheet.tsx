@@ -37,7 +37,7 @@ export const VendorDetailSheet: React.FC<Props> = ({
   onShowToast,
 }) => {
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 16);
+  const bottomInset = Math.max(insets.bottom, 24) + 8;
 
   const [showModal, setShowModal] = useState(visible);
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -550,7 +550,10 @@ export const VendorDetailSheet: React.FC<Props> = ({
             },
           ]}
         >
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 20 }}
+          >
             {renderContent()}
           </ScrollView>
         </Animated.View>
