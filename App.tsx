@@ -54,6 +54,8 @@ import { VendorOtpScreen } from './src/screens/auth/VendorOtpScreen';
 import { VendorOnboardingScreen } from './src/screens/onboarding/VendorOnboardingScreen';
 import { VendorVoiceModal } from './src/screens/voice/VendorVoiceModal';
 import { useVendorAuthStore } from './src/state/useVendorAuthStore';
+import { useVendorStockStore } from './src/state/useVendorStockStore';
+import { dusmintApi } from './src/api-client/client';
 import { initVendorNetworkMonitoring } from './src/state/useVendorNetworkStore';
 import { OfflineTopBanner } from './src/ui/components/OfflineTopBanner';
 import { ForceUpdateGate } from './src/ui/components/ForceUpdateGate';
@@ -78,6 +80,20 @@ function CustomVendorTabBar({ state, descriptors, navigation, insets }: BottomTa
   const [barWidth, setBarWidth] = useState(0);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const pendingOrdersCount = useVendorAuthStore((s) => s.pendingOrdersCount ?? 0);
+  const activeVendorId = useVendorAuthStore((s) => s.activeVendor?.id);
+
+  // Prefetch inventory so voice commands work immediately even before visiting Stock tab
+  useEffect(() => {
+    if (!activeVendorId || useVendorStockStore.getState().items.length > 0) return;
+    dusmintApi
+      .getVendorStock(activeVendorId)
+      .then((stock) => {
+        if (Array.isArray(stock) && stock.length > 0 && useVendorStockStore.getState().items.length === 0) {
+          useVendorStockStore.getState().setItems(stock);
+        }
+      })
+      .catch(() => {});
+  }, [activeVendorId]);
 
   // Animated sliding indicator value tracking route index (0, 1, 2, 3)
   const slideAnim = useRef(new Animated.Value(state.index)).current;
@@ -268,16 +284,18 @@ function CustomVendorTabBar({ state, descriptors, navigation, insets }: BottomTa
 
           {/* Slot 2: Popped-Out Center AI Mic Button */}
           <View style={styles.micSlotContainer}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                Vibration.vibrate(35);
-                setIsVoiceModalOpen(true);
-              }}
-              style={styles.micPoppedButton}
-            >
-              <Ionicons name="mic" size={26} color="#047A36" />
-            </TouchableOpacity>
+            <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  Vibration.vibrate(35);
+                  setIsVoiceModalOpen(true);
+                }}
+                style={styles.micPoppedButton}
+              >
+                <Ionicons name="mic" size={26} color="#047A36" />
+              </TouchableOpacity>
+            </Animated.View>
             <Text style={styles.micSubLabel}>Speak</Text>
           </View>
 
@@ -293,6 +311,10 @@ function CustomVendorTabBar({ state, descriptors, navigation, insets }: BottomTa
       <VendorVoiceModal
         visible={isVoiceModalOpen}
         onClose={() => setIsVoiceModalOpen(false)}
+        onOpenRecharge={() => {
+          setIsVoiceModalOpen(false);
+          navigation.navigate('VendorRecharge', { showRechargeRequired: true });
+        }}
       />
     </>
   );

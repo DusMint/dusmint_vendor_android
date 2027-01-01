@@ -11,6 +11,7 @@ import {
   Platform,
   StatusBar,
   PermissionsAndroid,
+  DeviceEventEmitter,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -21,6 +22,7 @@ import {
 import {
   parseVendorVoiceCommand,
   ParsedVendorCommand,
+  formatStockQuantityLabel,
 } from '../../services/vendorVoiceCommandParser';
 import {
   isSpeechRecognitionSupported,
@@ -31,17 +33,19 @@ import {
 } from '../../services/safeSpeechService';
 import { useVendorStockStore } from '../../state/useVendorStockStore';
 import { useVendorAuthStore } from '../../state/useVendorAuthStore';
-import { speakConfirmationAloud } from '../../services/textToSpeechService';
+import { speakConfirmationAloud, stopSpeaking } from '../../services/textToSpeechService';
 import { dusmintApi } from '../../api-client/client';
 
 interface Props {
   visible: boolean;
   onClose: () => void;
+  onOpenRecharge?: () => void;
 }
 
 interface PendingConfirmation {
   title: string;
   prompt: string;
+  confirmLabel?: string;
   options?: Array<{ label: string; onSelect: () => void }>;
   onConfirm?: () => void;
   onCancel: () => void;
@@ -49,32 +53,90 @@ interface PendingConfirmation {
 
 const QUICK_COMMANDS = [
   { label: '+ 20 kg Potato', text: '20 kilo Aloo add karo' },
-  { label: '✕ Close Shop', text: 'Dukan band karo' },
+  { label: '- 5 kg Onion', text: '5 kilo Pyaaz kam karo' },
+  { label: '₹ Rate Tomato 40', text: 'Tamatar ka rate 40' },
   { label: '✓ Accept Order', text: 'Naya order accept karo' },
-  { label: '! Tomato Out of Stock', text: 'Desi Tamatar out of stock' },
-  { label: '+ 10 kg Onion', text: '10 kilo Pyaaz add karo' },
+  { label: '📦 Order Ready', text: 'Order pack ho gaya' },
+  { label: '✕ Close Shop', text: 'Dukan band karo' },
   { label: "₹ Today's Earnings", text: 'Aaj kitna kamaya' },
 ];
 
-export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
+function generateVoiceSealQr(partId: string): string {
+  const shortId =
+    String(partId || 'PART')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 6)
+      .toUpperCase() || 'PACKED';
+  return `DM-SEAL-${shortId}-${String(Date.now()).slice(-4)}`;
+}
+
+export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRecharge }) => {
   const [hasResult, setHasResult] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [lastExecutedCommand, setLastExecutedCommand] = useState<ParsedVendorCommand | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [undoState, setUndoState] = useState<(() => void) | null>(null);
   const [undoTimerSeconds, setUndoTimerSeconds] = useState(5);
+  const [requiresRecharge, setRequiresRecharge] = useState(false);
 
   const selectedLanguage = useVendorAuthStore((s) => s.selectedLanguage || 'hi');
   const isStoreOpen = useVendorAuthStore((s) => s.isStoreOpen);
   const setStoreOpen = useVendorAuthStore((s) => s.setStoreOpen);
   const setPendingOrdersCount = useVendorAuthStore((s) => s.setPendingOrdersCount);
-  const pendingOrdersCount = useVendorAuthStore((s) => s.pendingOrdersCount ?? 2);
+  const pendingOrdersCount = useVendorAuthStore((s) => s.pendingOrdersCount ?? 0);
 
   const undoProgressAnim = useRef(new Animated.Value(1)).current;
   const sheetSlideAnim = useRef(new Animated.Value(340)).current;
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const stockHydrationRef = useRef<Promise<void> | null>(null);
 
-  // Smooth slide-up animation for the bottom sheet only (prevents ugly black backdrop sliding)
+  const speakLocalized = useCallback(
+    (hiText?: string, enText?: string) => {
+      const isEn = selectedLanguage === 'en';
+      const spoken = isEn ? enText || hiText : hiText || enText;
+      if (spoken) {
+        void speakConfirmationAloud(spoken, isEn ? 'en-IN' : 'hi-IN');
+      }
+    },
+    [selectedLanguage]
+  );
+
+  // Hydrate vendor stock into Zustand even if partner has not opened the Stock tab yet
+  const ensureVendorStockLoaded = useCallback(async () => {
+    if (useVendorStockStore.getState().items.length > 0) return;
+    if (stockHydrationRef.current) {
+      await stockHydrationRef.current;
+      return;
+    }
+
+    const hydratePromise = (async () => {
+      try {
+        const authState = useVendorAuthStore.getState();
+        let vendorId = authState.activeVendor?.id;
+        if (!vendorId && authState.user?.phone) {
+          const cleanPhone = authState.user.phone.replace(/\D/g, '').slice(-10);
+          const profile = await dusmintApi.getMyVendorProfile(cleanPhone).catch(() => null);
+          if (profile?.id) {
+            vendorId = profile.id;
+            useVendorAuthStore.getState().setActiveVendor(profile);
+          }
+        }
+        if (vendorId) {
+          const stock = await dusmintApi.getVendorStock(vendorId).catch(() => null);
+          if (Array.isArray(stock) && stock.length > 0) {
+            useVendorStockStore.getState().setItems(stock);
+          }
+        }
+      } finally {
+        stockHydrationRef.current = null;
+      }
+    })();
+
+    stockHydrationRef.current = hydratePromise;
+    await hydratePromise;
+  }, []);
+
+  // Smooth slide-up animation for the bottom sheet only
   useEffect(() => {
     if (visible && hasResult) {
       sheetSlideAnim.setValue(340);
@@ -87,34 +149,72 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
     }
   }, [visible, hasResult, sheetSlideAnim]);
 
-  // Execute the state change on active stores (used directly for low-impact, or after confirmation for high-impact)
+  const startUndoCountdown = useCallback(
+    (reverseAction: (() => void) | null) => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (!reverseAction) {
+        setUndoState(null);
+        return;
+      }
+
+      setUndoState(() => reverseAction);
+      setUndoTimerSeconds(5);
+      undoProgressAnim.setValue(1);
+
+      Animated.timing(undoProgressAnim, {
+        toValue: 0,
+        duration: 5000,
+        useNativeDriver: false,
+      }).start();
+
+      let remaining = 5;
+      timerRef.current = setInterval(() => {
+        remaining -= 1;
+        setUndoTimerSeconds(remaining);
+        if (remaining <= 0) {
+          if (timerRef.current) clearInterval(timerRef.current);
+          setUndoState(null);
+        }
+      }, 1000);
+    },
+    [undoProgressAnim]
+  );
+
+  // Execute the state change on active stores
   const applyCommandExecution = useCallback(
     (parsed: ParsedVendorCommand) => {
       try {
         Vibration.vibrate(35);
       } catch {}
 
+      setRequiresRecharge(false);
       setLastExecutedCommand(parsed);
-      setUndoTimerSeconds(5);
-      undoProgressAnim.setValue(1);
-
-      if (timerRef.current) clearInterval(timerRef.current);
 
       let reverseAction: (() => void) | null = null;
 
       switch (parsed.action) {
-        case 'ADD_STOCK': {
+        case 'ADD_STOCK':
+        case 'SUBTRACT_STOCK': {
           if (parsed.matchedStockId) {
             const stockStore = useVendorStockStore.getState();
             const targetId = parsed.matchedStockId;
-            const res = stockStore.updateStockDelta(
-              targetId,
-              parsed.deltaKg,
-              parsed.deltaGrams
-            );
+            const prevItem = stockStore.items.find((i) => i.id === targetId);
+            const prevKg = prevItem?.stockKg ?? 0;
+            const prevGrams = prevItem?.stockGrams ?? 0;
+            const prevInStock = prevItem?.isInStock ?? true;
+
+            const res = stockStore.updateStockDelta(targetId, parsed.deltaKg, parsed.deltaGrams);
             if (res) {
               const nextKg = res.item.stockKg ?? res.newKg;
               const nextG = res.item.stockGrams ?? 0;
+              const qtyLabel = formatStockQuantityLabel(nextKg, nextG, res.item.unit);
+
+              setLastExecutedCommand({
+                ...parsed,
+                userFeedbackHi: `${res.item.nameEn} अब ${qtyLabel} है।`,
+                userFeedbackEn: `${res.item.nameEn} stock is now ${qtyLabel}.`,
+              });
+
               dusmintApi
                 .updateVendorStock(targetId, {
                   stockKg: nextKg,
@@ -122,23 +222,27 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
                   inStock: res.item.isInStock,
                 })
                 .catch(() => {});
+
               reverseAction = () => {
-                const reverted = stockStore.updateStockDelta(
-                  targetId,
-                  -parsed.deltaKg,
-                  -parsed.deltaGrams
-                );
-                if (reverted) {
-                  const revKg = reverted.item.stockKg ?? reverted.newKg;
-                  const revG = reverted.item.stockGrams ?? 0;
-                  dusmintApi
-                    .updateVendorStock(targetId, {
-                      stockKg: revKg,
-                      stockGrams: revG,
-                      inStock: reverted.item.isInStock,
-                    })
-                    .catch(() => {});
+                const curItem = stockStore.items.find((i) => i.id === targetId);
+                if (curItem) {
+                  const backDeltaTotal =
+                    (prevKg * 1000 + prevGrams) -
+                    ((curItem.stockKg ?? 0) * 1000 + (curItem.stockGrams ?? 0));
+                  const bKg = Math.trunc(backDeltaTotal / 1000);
+                  const bG = backDeltaTotal % 1000;
+                  stockStore.updateStockDelta(targetId, bKg, bG);
+                  if (prevInStock !== (prevKg * 1000 + prevGrams > 0)) {
+                    stockStore.toggleStockStatus(targetId, prevInStock);
+                  }
                 }
+                dusmintApi
+                  .updateVendorStock(targetId, {
+                    stockKg: prevKg,
+                    stockGrams: prevGrams,
+                    inStock: prevInStock,
+                  })
+                  .catch(() => {});
               };
             }
           }
@@ -149,11 +253,32 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
           if (parsed.matchedStockId) {
             const targetId = parsed.matchedStockId;
             const stockStore = useVendorStockStore.getState();
+            const prevItem = stockStore.items.find((i) => i.id === targetId);
+            const prevKg = prevItem?.stockKg ?? 10;
+            const prevGrams = prevItem?.stockGrams ?? 0;
+
             stockStore.toggleStockStatus(targetId, false);
-            dusmintApi.updateVendorStock(targetId, { inStock: false }).catch(() => {});
+            dusmintApi
+              .updateVendorStock(targetId, { inStock: false, stockKg: 0, stockGrams: 0 })
+              .catch(() => {});
             reverseAction = () => {
-              stockStore.toggleStockStatus(targetId, true);
-              dusmintApi.updateVendorStock(targetId, { inStock: true }).catch(() => {});
+              const cur = stockStore.items.find((i) => i.id === targetId);
+              if (cur) {
+                stockStore.toggleStockStatus(targetId, true);
+                if (prevKg > 0 || prevGrams > 0) {
+                  const targetDelta = prevKg * 1000 + prevGrams - ((cur.stockKg ?? 0) * 1000 + (cur.stockGrams ?? 0));
+                  if (targetDelta !== 0) {
+                    stockStore.updateStockDelta(targetId, Math.trunc(targetDelta / 1000), targetDelta % 1000);
+                  }
+                }
+              }
+              dusmintApi
+                .updateVendorStock(targetId, {
+                  inStock: true,
+                  stockKg: prevKg,
+                  stockGrams: prevGrams,
+                })
+                .catch(() => {});
             };
           }
           break;
@@ -163,11 +288,30 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
           if (parsed.matchedStockId) {
             const targetId = parsed.matchedStockId;
             const stockStore = useVendorStockStore.getState();
-            stockStore.toggleStockStatus(targetId, true);
-            dusmintApi.updateVendorStock(targetId, { inStock: true }).catch(() => {});
+            const prevItem = stockStore.items.find((i) => i.id === targetId);
+            const prevKg = prevItem?.stockKg ?? 0;
+            const prevGrams = prevItem?.stockGrams ?? 0;
+            const prevInStock = prevItem?.isInStock ?? false;
+
+            const toggled = stockStore.toggleStockStatus(targetId, true);
+            const nextKg = toggled?.item.stockKg ?? 10;
+            const nextG = toggled?.item.stockGrams ?? 0;
+            dusmintApi
+              .updateVendorStock(targetId, {
+                inStock: true,
+                stockKg: nextKg,
+                stockGrams: nextG,
+              })
+              .catch(() => {});
             reverseAction = () => {
-              stockStore.toggleStockStatus(targetId, false);
-              dusmintApi.updateVendorStock(targetId, { inStock: false }).catch(() => {});
+              stockStore.toggleStockStatus(targetId, prevInStock);
+              dusmintApi
+                .updateVendorStock(targetId, {
+                  inStock: prevInStock,
+                  stockKg: prevKg,
+                  stockGrams: prevGrams,
+                })
+                .catch(() => {});
             };
           }
           break;
@@ -198,8 +342,26 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
             const activeVendorId = useVendorAuthStore.getState().activeVendor?.id;
             setStoreOpen(nextOpen);
             if (activeVendorId) {
-              dusmintApi.toggleVendorStatus(activeVendorId, nextOpen).catch(() => {
+              dusmintApi.toggleVendorStatus(activeVendorId, nextOpen).catch((err: any) => {
                 setStoreOpen(prev);
+                if (
+                  nextOpen === true &&
+                  (err?.response?.status === 402 || err?.response?.data?.error === 'SUBSCRIPTION_REQUIRED')
+                ) {
+                  if (timerRef.current) clearInterval(timerRef.current);
+                  setUndoState(null);
+                  setRequiresRecharge(true);
+                  const rechargeMsgEn =
+                    'Active Daily ₹9 or Monthly ₹199 pack required to open store online.';
+                  const rechargeMsgHi =
+                    'दुकान ऑनलाइन खोलने के लिए Daily ₹9 या Monthly ₹199 पैक चालू होना ज़रूरी है।';
+                  setLastExecutedCommand({
+                    ...parsed,
+                    userFeedbackEn: rechargeMsgEn,
+                    userFeedbackHi: rechargeMsgHi,
+                  });
+                  speakLocalized(rechargeMsgHi, rechargeMsgEn);
+                }
               });
             }
             reverseAction = () => {
@@ -213,8 +375,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
         }
 
         case 'ORDER_ACCEPT': {
-          const prevCount = pendingOrdersCount;
-          setPendingOrdersCount(Math.max(0, prevCount - 1));
+          setPendingOrdersCount(Math.max(0, pendingOrdersCount - 1));
           break;
         }
 
@@ -222,26 +383,16 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
           break;
       }
 
-      setUndoState(() => reverseAction);
-
-      // Start 5-second countdown animation
-      Animated.timing(undoProgressAnim, {
-        toValue: 0,
-        duration: 5000,
-        useNativeDriver: false,
-      }).start();
-
-      let remaining = 5;
-      timerRef.current = setInterval(() => {
-        remaining -= 1;
-        setUndoTimerSeconds(remaining);
-        if (remaining <= 0) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          setUndoState(null);
-        }
-      }, 1000);
+      startUndoCountdown(reverseAction);
     },
-    [isStoreOpen, pendingOrdersCount, setStoreOpen, setPendingOrdersCount, undoProgressAnim]
+    [
+      isStoreOpen,
+      pendingOrdersCount,
+      setStoreOpen,
+      setPendingOrdersCount,
+      speakLocalized,
+      startUndoCountdown,
+    ]
   );
 
   // Command handler separating high-impact confirmation from low-impact undo-only
@@ -253,17 +404,23 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
           setPendingConfirmation({
             title: 'Close Shop?',
             prompt: 'Are you sure you want to close the shop? New online orders will stop.',
+            confirmLabel: '✓ Yes, Close',
             onConfirm: () => {
               setPendingConfirmation(null);
               applyCommandExecution(parsed);
-              speakConfirmationAloud('Shop has been closed.');
+              speakLocalized('दुकान बंद कर दी गई है।', 'Shop has been closed.');
             },
             onCancel: () => {
               setPendingConfirmation(null);
-              speakConfirmationAloud('Action cancelled.');
+              setLastExecutedCommand({
+                ...parsed,
+                userFeedbackHi: 'दुकान बंद करना रद्द कर दिया गया।',
+                userFeedbackEn: 'Cancelled. Shop remains unchanged.',
+              });
+              speakLocalized('कार्रवाई रद्द कर दी गई।', 'Action cancelled.');
             },
           });
-          speakConfirmationAloud('Do you want to close the shop?');
+          speakLocalized('क्या आप दुकान बंद करना चाहते हैं?', 'Do you want to close the shop?');
           return;
         }
 
@@ -272,103 +429,193 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
           setPendingConfirmation({
             title: `Mark ${itemName} Out of Stock?`,
             prompt: `Are you sure you want to mark ${itemName} as Out of Stock? Customers will not be able to order it.`,
+            confirmLabel: '✓ Mark Out',
             onConfirm: () => {
               setPendingConfirmation(null);
               applyCommandExecution(parsed);
-              speakConfirmationAloud(`${itemName} is marked out of stock.`);
+              speakLocalized(`${itemName} आउट ऑफ स्टॉक हो गया है।`, `${itemName} is marked out of stock.`);
             },
             onCancel: () => {
               setPendingConfirmation(null);
-              speakConfirmationAloud('Action cancelled.');
+              setLastExecutedCommand({
+                ...parsed,
+                userFeedbackHi: 'कार्रवाई रद्द कर दी गई।',
+                userFeedbackEn: 'Action cancelled.',
+              });
+              speakLocalized('कार्रवाई रद्द कर दी गई।', 'Action cancelled.');
             },
           });
-          speakConfirmationAloud(`Do you want to mark ${itemName} out of stock?`);
+          speakLocalized(
+            `क्या ${itemName} को आउट ऑफ स्टॉक करना है?`,
+            `Do you want to mark ${itemName} out of stock?`
+          );
           return;
         }
 
-        if (parsed.action === 'ORDER_ACCEPT') {
+        if (parsed.action === 'ORDER_ACCEPT' || parsed.action === 'ORDER_PACKED') {
+          const isPackFlow = parsed.action === 'ORDER_PACKED';
           const activeVendorId = useVendorAuthStore.getState().activeVendor?.id;
           if (!activeVendorId) {
-            speakConfirmationAloud('Shop profile not loaded yet.');
+            setLastExecutedCommand({
+              ...parsed,
+              action: 'UNKNOWN',
+              userFeedbackHi: 'दुकान प्रोफ़ाइल अभी लोड नहीं हुई है।',
+              userFeedbackEn: 'Shop profile is not loaded yet.',
+            });
+            speakLocalized('दुकान प्रोफ़ाइल अभी लोड नहीं हुई है।', 'Shop profile not loaded yet.');
             return;
           }
 
           dusmintApi
             .getVendorOrders(activeVendorId)
             .then((orderList) => {
-              const pending = (Array.isArray(orderList) ? orderList : []).filter(
-                (o) => o.status === 'pending'
+              const eligible = (Array.isArray(orderList) ? orderList : []).filter((o) =>
+                isPackFlow ? o.status === 'accepted' || o.status === 'packing' : o.status === 'pending'
               );
-              if (pending.length === 0) {
+
+              if (eligible.length === 0) {
+                const emptyHi = isPackFlow
+                  ? 'अभी पैक करने के लिए कोई स्वीकृत ऑर्डर नहीं है।'
+                  : 'अभी कोई पेंडिंग ऑर्डर नहीं है।';
+                const emptyEn = isPackFlow
+                  ? 'No accepted orders waiting to be packed right now.'
+                  : 'No pending orders waiting to be accepted.';
                 setLastExecutedCommand({
                   ...parsed,
-                  userFeedbackEn: 'No pending orders waiting to be accepted.',
-                  userFeedbackHi: 'अभी कोई पेंडिंग ऑर्डर नहीं है।',
+                  userFeedbackEn: emptyEn,
+                  userFeedbackHi: emptyHi,
                 });
-                speakConfirmationAloud('No pending orders right now.');
+                speakLocalized(emptyHi, emptyEn);
                 return;
               }
 
-              const acceptRealOrder = async (target: typeof pending[number]) => {
+              const runRealOrderMutation = async (target: (typeof eligible)[number]) => {
                 try {
-                  await dusmintApi.acceptVendorOrder(target.partId, activeVendorId);
-                  applyCommandExecution(parsed);
+                  if (isPackFlow) {
+                    const sealQr = generateVoiceSealQr(target.partId);
+                    const packRes = await dusmintApi.packOrderPart(target.partId, { sealQr });
+                    const otpNote = packRes?.pickupOtp ? ` Pickup OTP: ${packRes.pickupOtp}.` : '';
+                    const doneHi = `ऑर्डर #${target.orderCode} पैक व तैयार हो गया है।${otpNote}`;
+                    const doneEn = `Order #${target.orderCode} marked Packed & Ready!${otpNote}`;
+                    applyCommandExecution(parsed);
+                    setLastExecutedCommand({
+                      ...parsed,
+                      userFeedbackEn: doneEn,
+                      userFeedbackHi: doneHi,
+                    });
+                    DeviceEventEmitter.emit('dusmint:orders_updated');
+                    speakLocalized(doneHi, doneEn);
+                  } else {
+                    await dusmintApi.acceptVendorOrder(target.partId, activeVendorId);
+                    const doneHi = `ऑर्डर #${target.orderCode} स्वीकार कर लिया गया है।`;
+                    const doneEn = `Order #${target.orderCode} accepted!`;
+                    applyCommandExecution(parsed);
+                    setLastExecutedCommand({
+                      ...parsed,
+                      userFeedbackEn: doneEn,
+                      userFeedbackHi: doneHi,
+                    });
+                    DeviceEventEmitter.emit('dusmint:orders_updated');
+                    speakLocalized(doneHi, doneEn);
+                  }
+                } catch (err: any) {
+                  const errMsg =
+                    err?.response?.data?.message ||
+                    (isPackFlow ? 'Could not mark order as packed.' : 'Could not accept that order.');
                   setLastExecutedCommand({
                     ...parsed,
-                    userFeedbackEn: `Order #${target.orderCode} accepted!`,
-                    userFeedbackHi: `ऑर्डर #${target.orderCode} स्वीकार कर लिया गया है।`,
+                    action: 'UNKNOWN',
+                    userFeedbackEn: errMsg,
+                    userFeedbackHi: errMsg,
                   });
-                  speakConfirmationAloud(`Order ${target.orderCode} accepted.`);
-                } catch {
-                  speakConfirmationAloud('Could not accept that order.');
+                  speakLocalized(errMsg, errMsg);
                 }
               };
 
               const requested = parsed.orderCodeRequested
-                ? pending.find((o) =>
-                    String(o.orderCode || '').toUpperCase().includes(
-                      parsed.orderCodeRequested!.replace('#', '').toUpperCase()
-                    )
+                ? eligible.find((o) =>
+                    String(o.orderCode || '')
+                      .toUpperCase()
+                      .includes(parsed.orderCodeRequested!.replace('#', '').toUpperCase())
                   )
                 : null;
 
-              if (pending.length === 1 || requested) {
-                const target = requested || pending[0];
+              if (eligible.length === 1 || requested) {
+                const target = requested || eligible[0];
+                const title = isPackFlow
+                  ? `Mark Order #${target.orderCode} Ready?`
+                  : `Accept Order #${target.orderCode}?`;
                 setPendingConfirmation({
-                  title: `Accept Order #${target.orderCode}?`,
-                  prompt: `${target.items?.length || 0} item(s) • Payout ₹${Math.round((target.netPayoutPaise ?? target.subtotalPaise) / 100)}`,
+                  title,
+                  prompt: `${target.items?.length || 0} item(s) • Payout ₹${Math.round(
+                    (target.netPayoutPaise ?? target.subtotalPaise) / 100
+                  )}`,
+                  confirmLabel: isPackFlow ? '✓ Mark Ready' : '✓ Accept',
                   onConfirm: () => {
                     setPendingConfirmation(null);
-                    void acceptRealOrder(target);
+                    void runRealOrderMutation(target);
                   },
                   onCancel: () => {
                     setPendingConfirmation(null);
-                    speakConfirmationAloud('Action cancelled.');
+                    setLastExecutedCommand({
+                      ...parsed,
+                      userFeedbackHi: 'कार्रवाई रद्द कर दी गई।',
+                      userFeedbackEn: 'Action cancelled.',
+                    });
+                    speakLocalized('कार्रवाई रद्द कर दी गई।', 'Action cancelled.');
                   },
                 });
-                speakConfirmationAloud(`Accept order ${target.orderCode}?`);
+                speakLocalized(
+                  isPackFlow
+                    ? `क्या ऑर्डर ${target.orderCode} को तैयार चिह्नित करें?`
+                    : `क्या ऑर्डर ${target.orderCode} स्वीकार करें?`,
+                  isPackFlow
+                    ? `Mark order ${target.orderCode} packed and ready?`
+                    : `Accept order ${target.orderCode}?`
+                );
                 return;
               }
 
               setPendingConfirmation({
-                title: 'Which order would you like to accept?',
-                prompt: `You have ${pending.length} pending orders. Please select one:`,
-                options: pending.slice(0, 4).map((ord) => ({
-                  label: `#${ord.orderCode} (${ord.items?.length || 0} items · ₹${Math.round((ord.netPayoutPaise ?? ord.subtotalPaise) / 100)})`,
+                title: isPackFlow
+                  ? 'Which order is packed & ready?'
+                  : 'Which order would you like to accept?',
+                prompt: `You have ${eligible.length} matching orders. Please select one:`,
+                options: eligible.slice(0, 4).map((ord) => ({
+                  label: `#${ord.orderCode} (${ord.items?.length || 0} items · ₹${Math.round(
+                    (ord.netPayoutPaise ?? ord.subtotalPaise) / 100
+                  )})`,
                   onSelect: () => {
                     setPendingConfirmation(null);
-                    void acceptRealOrder(ord);
+                    void runRealOrderMutation(ord);
                   },
                 })),
                 onCancel: () => {
                   setPendingConfirmation(null);
-                  speakConfirmationAloud('Action cancelled.');
+                  setLastExecutedCommand({
+                    ...parsed,
+                    userFeedbackHi: 'कार्रवाई रद्द कर दी गई।',
+                    userFeedbackEn: 'Action cancelled.',
+                  });
+                  speakLocalized('कार्रवाई रद्द कर दी गई।', 'Action cancelled.');
                 },
               });
-              speakConfirmationAloud('Which order would you like to accept?');
+              speakLocalized(
+                isPackFlow ? 'कौन सा ऑर्डर पैक हो गया है?' : 'कौन सा ऑर्डर स्वीकार करना है?',
+                isPackFlow
+                  ? 'Which order would you like to mark packed?'
+                  : 'Which order would you like to accept?'
+              );
             })
             .catch(() => {
-              speakConfirmationAloud('Could not check pending orders.');
+              const failMsg = 'Could not load orders right now.';
+              setLastExecutedCommand({
+                ...parsed,
+                action: 'UNKNOWN',
+                userFeedbackEn: failMsg,
+                userFeedbackHi: 'अभी ऑर्डर जानकारी लोड नहीं हो सकी।',
+              });
+              speakLocalized('अभी ऑर्डर जानकारी लोड नहीं हो सकी।', failMsg);
             });
           return;
         }
@@ -381,7 +628,9 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
           dusmintApi
             .getVendorEarnings(activeVendorId, 'today')
             .then((earnings) => {
-              const netRs = Math.round((earnings?.todayNetIncomePaise ?? earnings?.netPayoutPendingPaise ?? 0) / 100);
+              const netRs = Math.round(
+                (earnings?.todayNetIncomePaise ?? earnings?.netPayoutPendingPaise ?? 0) / 100
+              );
               const count = earnings?.todayDeliveredCount ?? earnings?.todayOrdersCount ?? 0;
               const enText = `Today's live earnings are ₹${netRs} across ${count} order(s).`;
               const hiText = `आज की कुल कमाई ₹${netRs} है (${count} ऑर्डर)।`;
@@ -390,35 +639,50 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
                 userFeedbackEn: enText,
                 userFeedbackHi: hiText,
               });
-              speakConfirmationAloud(enText);
+              speakLocalized(hiText, enText);
             })
             .catch(() => {
-              speakConfirmationAloud('Could not load earnings right now.');
+              speakLocalized('कमाई की जानकारी अभी उपलब्ध नहीं है।', 'Could not load earnings right now.');
             });
         }
         return;
       }
 
-      // 2. Low-Impact Actions (Add Stock, Price Update, etc.): Auto-execute with 5s Undo buffer
+      // 2. Low-Impact Actions (Add/Subtract Stock, Price Update, In Stock) or UNKNOWN
       applyCommandExecution(parsed);
-      speakConfirmationAloud(parsed.userFeedbackEn || parsed.userFeedbackHi);
+      speakLocalized(parsed.userFeedbackHi, parsed.userFeedbackEn);
     },
-    [applyCommandExecution]
+    [applyCommandExecution, speakLocalized]
   );
 
-  // Handle successful interpreted spoken phrase -> opens the bottom sheet
+  // Handle successful interpreted spoken phrase -> hydrate stock if empty -> parse -> execute
   const handleSpokenSuccess = useCallback(
-    (spokenText: string) => {
-      setTranscript(spokenText);
+    async (spokenText: string) => {
+      const clean = spokenText.trim();
+      setTranscript(clean);
       stopSpeechRecognition();
       try {
         stopGoogleSpeech();
       } catch {}
-      const parsed = parseVendorVoiceCommand(spokenText);
+
+      await ensureVendorStockLoaded();
+
+      const parsed = parseVendorVoiceCommand(clean);
       executeCommand(parsed);
       setHasResult(true);
+
+      const vid = useVendorAuthStore.getState().activeVendor?.id;
+      void dusmintApi
+        .logVendorVoiceCommand({
+          vendorId: vid,
+          spokenText: clean,
+          action: parsed.action,
+          matchedItemId: parsed.matchedStockId,
+          wasSuccess: parsed.action !== 'UNKNOWN',
+        })
+        .catch(() => {});
     },
-    [executeCommand]
+    [ensureVendorStockLoaded, executeCommand]
   );
 
   // Undo execution handler
@@ -435,18 +699,18 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
           ? {
               ...prev,
               userFeedbackEn: 'Action reverted / undone successfully.',
-              userFeedbackHi: 'Action undone.',
+              userFeedbackHi: 'पिछली कार्रवाई सफलतापूर्वक वापस ले ली गई।',
             }
           : null
       );
     }
   };
 
-  // Safe Speech Event Listeners
+  // Safe Speech Event Listeners (fallback ExpoSpeechRecognition)
   useSafeSpeechEvent('result', (event) => {
     const rawResult = event?.results?.[0]?.transcript || '';
     if (event?.isFinal && rawResult.trim().length > 0) {
-      handleSpokenSuccess(rawResult.trim());
+      void handleSpokenSuccess(rawResult.trim());
     }
   });
 
@@ -463,7 +727,9 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
       Vibration.vibrate(30);
     } catch {}
 
-    // Ensure RECORD_AUDIO permission is requested and granted
+    // Prefetch stock in parallel while the user is speaking
+    void ensureVendorStockLoaded();
+
     if (Platform.OS === 'android') {
       try {
         const hasPermission = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
@@ -497,18 +763,20 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
         : selectedLanguage === 'gu'
         ? 'gu-IN'
         : 'hi-IN';
-    const speechPrompt = 'Try speaking: "20 kilo aloo add karo"...';
+    const speechPrompt =
+      selectedLanguage === 'en'
+        ? 'Try: "Add 20 kg potato" or "Potato price 40"...'
+        : 'बोलें: "20 किलो आलू ऐड करो" या "दुकान बंद करो"...';
 
-    // 1. Try Native Android Google Speech Module (activates official Google Voice Dialogue Box)
+    // 1. Try Native Android Google Speech Module
     try {
       const googleAvailable = await isGoogleSpeechAvailable();
       if (googleAvailable) {
         const result = await startGoogleSpeech(speechPrompt, langCode);
         if (result?.transcript && result.transcript.trim().length > 0) {
-          handleSpokenSuccess(result.transcript.trim());
+          await handleSpokenSuccess(result.transcript.trim());
           return;
         } else {
-          // Cancelled or no speech detected
           if (!hasResult) {
             onClose();
           }
@@ -542,20 +810,21 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
     if (!hasResult) {
       onClose();
     }
-  }, [handleSpokenSuccess, hasResult, onClose, selectedLanguage]);
+  }, [ensureVendorStockLoaded, handleSpokenSuccess, hasResult, onClose, selectedLanguage]);
 
-  // When speak button is clicked in bottom navigation:
-  // Launch Google Mic service directly without showing any white background box
+  // Trigger Google Mic when bottom navigation Speak button is tapped
   useEffect(() => {
     if (visible) {
       setTranscript('');
       setLastExecutedCommand(null);
       setPendingConfirmation(null);
       setUndoState(null);
+      setRequiresRecharge(false);
       setHasResult(false);
-      startListeningProcess();
+      void startListeningProcess();
     } else {
       stopSpeechRecognition();
+      stopSpeaking();
       try {
         stopGoogleSpeech();
       } catch {}
@@ -564,6 +833,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
     }
     return () => {
       stopSpeechRecognition();
+      stopSpeaking();
       try {
         stopGoogleSpeech();
       } catch {}
@@ -571,32 +841,39 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
     };
   }, [visible]);
 
-  // Handle Quick Command Chip
   const handleChipCommand = (phrase: string) => {
-    handleSpokenSuccess(phrase);
+    setPendingConfirmation(null);
+    setUndoState(null);
+    setRequiresRecharge(false);
+    if (timerRef.current) clearInterval(timerRef.current);
+    void handleSpokenSuccess(phrase);
   };
 
-  // Speak Again: launches Google Mic and updates result sheet
   const handleSpeakAgain = () => {
-    startListeningProcess();
+    setPendingConfirmation(null);
+    setUndoState(null);
+    setRequiresRecharge(false);
+    if (timerRef.current) clearInterval(timerRef.current);
+    stopSpeaking();
+    void startListeningProcess();
   };
 
-  // ONLY render the modal once there is a result to display in the bottom sheet.
-  // This completely eliminates any white background dialog box while Google Mic is active.
   if (!visible || !hasResult) {
     return null;
   }
+
+  const isWarningCard = Boolean(lastExecutedCommand?.action === 'UNKNOWN' || requiresRecharge);
+  const displayFeedback =
+    selectedLanguage === 'en'
+      ? lastExecutedCommand?.userFeedbackEn || lastExecutedCommand?.userFeedbackHi
+      : lastExecutedCommand?.userFeedbackHi || lastExecutedCommand?.userFeedbackEn;
 
   return (
     <Modal visible={visible && hasResult} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <StatusBar barStyle="light-content" backgroundColor="rgba(0, 0, 0, 0.45)" />
       <View style={styles.drawerBackdrop}>
-        {/* Dimmed backdrop: clicking outside closes the bottom sheet */}
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
 
-        {/* ============================================================ */}
-        {/* ALL-ENGLISH CLEAN RESULT BOTTOM SHEET                         */}
-        {/* ============================================================ */}
         <Animated.View
           style={[
             styles.resultDrawerSheet,
@@ -605,10 +882,8 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
             },
           ]}
         >
-          {/* Top Sheet Drag Handle */}
           <View style={styles.sheetHandle} />
 
-          {/* Clean English Header (No Google logo, no mic icon) */}
           <View style={styles.resultHeaderRow}>
             <View>
               <Text style={styles.resultTitle}>Command Summary</Text>
@@ -634,26 +909,31 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
             </View>
           </View>
 
-          {/* 2. What's been done (Action Feedback / Confirmation) */}
+          {/* 2. What's been done / confirmation / error */}
           <View style={styles.doneSection}>
-            <Text style={styles.sectionHeaderLabel}>ACTION TAKEN</Text>
+            <Text style={styles.sectionHeaderLabel}>
+              {isWarningCard ? 'ATTENTION' : pendingConfirmation ? 'CONFIRM ACTION' : 'ACTION TAKEN'}
+            </Text>
 
             {lastExecutedCommand && !pendingConfirmation ? (
-              <View style={styles.actionDoneCard}>
+              <View style={[styles.actionDoneCard, isWarningCard && styles.actionWarningCard]}>
                 <View style={styles.doneHeaderRow}>
-                  <Ionicons name="checkmark-circle" size={22} color="#047A36" style={{ marginRight: 10 }} />
+                  <Ionicons
+                    name={isWarningCard ? 'alert-circle' : 'checkmark-circle'}
+                    size={22}
+                    color={isWarningCard ? '#D97706' : '#047A36'}
+                    style={{ marginRight: 10 }}
+                  />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.doneActionTitle}>
-                      {lastExecutedCommand.userFeedbackEn || lastExecutedCommand.userFeedbackHi}
-                    </Text>
-                    {lastExecutedCommand.matchedItemNameEn && (
+                    <Text style={styles.doneActionTitle}>{displayFeedback}</Text>
+                    {lastExecutedCommand.matchedItemNameEn && !isWarningCard && (
                       <Text style={styles.doneActionEn}>
                         Item: {lastExecutedCommand.matchedItemNameEn}
                       </Text>
                     )}
                   </View>
 
-                  {undoState && (
+                  {undoState && !isWarningCard && (
                     <TouchableOpacity style={styles.undoBtn} onPress={handleUndo} activeOpacity={0.8}>
                       <Ionicons name="arrow-undo" size={14} color="#DC2626" style={{ marginRight: 4 }} />
                       <Text style={styles.undoBtnText}>Undo ({undoTimerSeconds}s)</Text>
@@ -661,7 +941,18 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
                   )}
                 </View>
 
-                {undoState && (
+                {requiresRecharge && onOpenRecharge && (
+                  <TouchableOpacity
+                    style={styles.rechargeCtaBtn}
+                    activeOpacity={0.85}
+                    onPress={onOpenRecharge}
+                  >
+                    <Ionicons name="flash" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Text style={styles.rechargeCtaText}>Go to Recharge</Text>
+                  </TouchableOpacity>
+                )}
+
+                {undoState && !isWarningCard && (
                   <View style={styles.progressBarBg}>
                     <Animated.View
                       style={[
@@ -720,7 +1011,9 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
                       onPress={pendingConfirmation.onConfirm}
                       activeOpacity={0.8}
                     >
-                      <Text style={styles.acceptConfirmBtnText}>✓ Yes</Text>
+                      <Text style={styles.acceptConfirmBtnText}>
+                        {pendingConfirmation.confirmLabel || '✓ Yes'}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -773,11 +1066,11 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose }) => {
 const styles = StyleSheet.create({
   drawerBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)', // Dimmed transparent backdrop so orders behind remain visible
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
     justifyContent: 'flex-end',
   },
   resultDrawerSheet: {
-    backgroundColor: '#FFFFFF', // Pure crisp white
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 10,
@@ -858,6 +1151,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
   },
+  actionWarningCard: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
   doneHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -872,6 +1169,21 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#64748B',
     marginTop: 2,
+  },
+  rechargeCtaBtn: {
+    marginTop: 10,
+    backgroundColor: '#047A36',
+    borderRadius: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rechargeCtaText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 13,
+    color: '#FFFFFF',
   },
   undoBtn: {
     flexDirection: 'row',

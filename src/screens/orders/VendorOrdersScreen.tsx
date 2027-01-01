@@ -17,6 +17,7 @@ import {
   AppState,
   PermissionsAndroid,
   TextInput,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
@@ -399,9 +400,14 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
       fetchOrders();
     });
 
+    const unsubscribeVoiceOrders = DeviceEventEmitter.addListener('dusmint:orders_updated', () => {
+      fetchOrders();
+    });
+
     return () => {
       unsubscribeWs();
       unsubscribePush();
+      unsubscribeVoiceOrders.remove();
     };
   }, [activeVendor?.id, selectedVendorId, fetchOrders]);
 

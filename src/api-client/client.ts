@@ -497,6 +497,16 @@ export class DusmintApiClient {
     });
     return res.data;
   }
+
+  async logVendorVoiceCommand(payload: {
+    vendorId?: string;
+    spokenText: string;
+    action: string;
+    matchedItemId?: string;
+    wasSuccess: boolean;
+  }): Promise<void> {
+    await this.client.post('/vendor/voice/logs', payload);
+  }
 }
 
 export const dusmintApi = new DusmintApiClient();
