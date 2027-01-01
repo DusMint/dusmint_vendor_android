@@ -23,7 +23,7 @@ import { startGoogleSmsConsent, armGoogleSmsConsent } from '../../utils/GoogleSm
 export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ route, navigation }) => {
   const phone = route.params?.phone || '';
   const [otp, setOtp] = useState('');
-  const [timer, setTimer] = useState(28);
+  const [timer, setTimer] = useState(45);
   const [smsAttemptKey, setSmsAttemptKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -113,7 +113,7 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
       const fullPhone = phone.startsWith('+91') ? phone : `+91${phone}`;
       armGoogleSmsConsent();
       await dusmintApi.sendPhoneOtp(fullPhone);
-      setTimer(30);
+      setTimer(45);
       setSmsAttemptKey((prev) => prev + 1);
       setResending(false);
       Alert.alert('Code Sent', 'A verification code has been sent via SMS.');
