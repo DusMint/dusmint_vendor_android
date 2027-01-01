@@ -23,7 +23,7 @@ export const OtpInputBoxes: React.FC<OtpInputBoxesProps> = ({
   onChange,
   hasError = false,
   onComplete,
-  autoFocus = true,
+  autoFocus = false,
 }) => {
   const inputRef = useRef<TextInput>(null);
   const [isFocused, setIsFocused] = useState(false);

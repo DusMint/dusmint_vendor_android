@@ -30,24 +30,28 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
   const [error, setError] = useState('');
 
   const setAuth = useVendorAuthStore((s) => s.setAuth);
-  const hasVerified = useRef(false);
+  const isVerifyingRef = useRef(false);
+  const verifiedSuccessRef = useRef(false);
   const handleVerifyRef = useRef<(codeToVerify?: string) => void>(() => {});
 
   const handleVerify = useCallback(
     async (codeToVerify?: string) => {
-      const code = codeToVerify || otp;
+      if (isVerifyingRef.current || verifiedSuccessRef.current) return;
+      const code = (typeof codeToVerify === 'string' ? codeToVerify : otp).replace(/\D/g, '').slice(0, 6);
       if (code.length < 6) {
         setError('Please enter the complete 6-digit code');
         return;
       }
 
       Keyboard.dismiss();
+      isVerifyingRef.current = true;
       setError('');
       setLoading(true);
 
       try {
         const fullPhone = phone.startsWith('+91') ? phone : `+91${phone}`;
         const res = await dusmintApi.verifyPhoneOtp(fullPhone, code);
+        verifiedSuccessRef.current = true;
         setLoading(false);
         setAuth(res.token, res.user, !res.isNewVendor, res.vendor);
 
@@ -64,11 +68,12 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
         }
       } catch (err: any) {
         setLoading(false);
-        hasVerified.current = false;
         const serverMsg =
           err?.response?.data?.message ||
           'Invalid OTP code. Please check the SMS received on your phone.';
         setError(serverMsg);
+      } finally {
+        isVerifyingRef.current = false;
       }
     },
     [otp, phone, setAuth, navigation]
@@ -79,24 +84,16 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
   // 1. Google Play Services SMS Consent (only re-arms on Resend/mount, never on each keystroke)
   useEffect(() => {
     const cleanup = startGoogleSmsConsent((extractedOtp) => {
-      if (extractedOtp && extractedOtp.length === 6) {
-        setOtp(extractedOtp);
-        handleVerifyRef.current(extractedOtp);
+      const clean = String(extractedOtp || '').replace(/\D/g, '').slice(0, 6);
+      if (clean.length === 6 && !verifiedSuccessRef.current) {
+        setOtp(clean);
+        setError('');
+        handleVerifyRef.current(clean);
       }
     });
 
     return () => cleanup();
   }, [smsAttemptKey]);
-
-  // 2. Auto-verify as soon as 6 digits are populated
-  useEffect(() => {
-    if (otp.length === 6 && !loading && !hasVerified.current) {
-      hasVerified.current = true;
-      handleVerify(otp);
-    } else if (otp.length < 6) {
-      hasVerified.current = false;
-    }
-  }, [otp, loading, handleVerify]);
 
   // Timer countdown
   useEffect(() => {
@@ -179,7 +176,7 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
                 }}
                 hasError={Boolean(error)}
                 onComplete={handleVerify}
-                autoFocus={true}
+                autoFocus={false}
               />
             </View>
 

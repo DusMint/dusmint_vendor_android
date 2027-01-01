@@ -128,10 +128,6 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
     const digitsOnly = text.replace(/[^0-9]/g, '').slice(0, 10);
     setPhone(digitsOnly);
     if (error) setError('');
-    // Auto-continue as soon as 10 digits are entered
-    if (digitsOnly.length === 10) {
-      submitPhone(digitsOnly);
-    }
   };
 
   const handleContinue = () => {
