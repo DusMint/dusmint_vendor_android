@@ -67,6 +67,29 @@ export const cancelGoogleSpeech = async (): Promise<boolean> => {
   }
 };
 
+export const speakWithGoogleTts = async (
+  text: string,
+  languageCode: string = 'hi-IN'
+): Promise<boolean> => {
+  if (Platform.OS !== 'android' || !GoogleSpeech || typeof GoogleSpeech.speakText !== 'function') {
+    return false;
+  }
+  try {
+    return await GoogleSpeech.speakText(text, languageCode);
+  } catch {
+    return false;
+  }
+};
+
+export const stopGoogleTts = async (): Promise<void> => {
+  if (Platform.OS !== 'android' || !GoogleSpeech || typeof GoogleSpeech.stopSpeaking !== 'function') {
+    return;
+  }
+  try {
+    await GoogleSpeech.stopSpeaking();
+  } catch {}
+};
+
 /**
  * Add listener for speech events
  */

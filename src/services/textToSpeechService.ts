@@ -1,7 +1,9 @@
+import { speakWithGoogleTts, stopGoogleTts } from '../utils/GoogleSpeech';
+
 /**
- * Safe Hindi Text-to-Speech (TTS) Confirmation Service
- * Uses expo-speech if compiled and a Hindi voice is available on device.
- * Falls back gracefully without crashing if TTS or Hindi voice is absent.
+ * Safe Text-to-Speech (TTS) Confirmation Service
+ * Prefers native Android GoogleSpeech TextToSpeech, with optional expo-speech fallback.
+ * Falls back gracefully without crashing if TTS is unavailable on older APK binaries.
  */
 let SpeechModule: any = null;
 try {
@@ -11,12 +13,18 @@ try {
 }
 
 export async function speakConfirmationAloud(text: string, language: string = 'hi-IN'): Promise<boolean> {
+  if (!text || !text.trim()) return false;
+
+  const nativeSpoken = await speakWithGoogleTts(text, language);
+  if (nativeSpoken) {
+    return true;
+  }
+
   if (!SpeechModule || typeof SpeechModule.speak !== 'function') {
     return false;
   }
 
   try {
-    // Check if TTS is currently speaking and stop if so
     if (typeof SpeechModule.isSpeakingAsync === 'function') {
       const speaking = await SpeechModule.isSpeakingAsync();
       if (speaking && typeof SpeechModule.stop === 'function') {
@@ -40,6 +48,7 @@ export async function speakConfirmationAloud(text: string, language: string = 'h
 }
 
 export function stopSpeaking() {
+  void stopGoogleTts();
   try {
     if (SpeechModule && typeof SpeechModule.stop === 'function') {
       SpeechModule.stop();
