@@ -338,6 +338,12 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
     return () => clearInterval(interval);
   }, [fetchOrders]);
 
+  useFocusEffect(
+    useCallback(() => {
+      fetchOrders();
+    }, [fetchOrders])
+  );
+
   useEffect(() => {
     const t = setInterval(() => {
       setNowTickMs(Date.now());
@@ -368,6 +374,8 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
             subtotalPaise,
             commissionPct: p.commissionPct,
             netPayoutPaise: p.netPayoutPaise,
+            acceptDeadline: p.acceptDeadline || undefined,
+            paymentMode: p.paymentMode || undefined,
             createdAt: p.createdAt || new Date().toISOString(),
             items: Array.isArray(p.items) ? p.items : [],
           };
@@ -384,10 +392,9 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
             previousOrderCountRef.current = pendingCount;
             return next;
           });
-
-          try {
-            Vibration.vibrate([0, 500, 200, 500]);
-          } catch {}
+        } else if (evt.event === 'order_cancelled' && evt.payload?.partId) {
+          const cancelledPartId = evt.payload.partId;
+          setOrders((prev) => prev.filter((o) => o.partId !== cancelledPartId));
         }
         fetchOrders();
       },
@@ -426,7 +433,10 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
       );
       fetchOrders();
     } catch (err: any) {
-      Alert.alert('Accept Failed', err?.message || 'Could not accept order');
+      Alert.alert(
+        'Accept Failed',
+        err?.response?.data?.message || err?.message || 'Could not accept order'
+      );
     } finally {
       setActionLoadingId(null);
     }
@@ -445,7 +455,10 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
         setOrders((prev) => prev.filter((o) => o.partId !== order.partId));
         fetchOrders();
       } catch (err: any) {
-        Alert.alert('Reject Failed', err?.message || 'Could not reject order');
+        Alert.alert(
+          'Reject Failed',
+          err?.response?.data?.message || err?.message || 'Could not reject order'
+        );
       } finally {
         setActionLoadingId(null);
       }
@@ -597,7 +610,10 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
       Alert.alert('Shortage Reported', 'Customer and operations have been informed.');
       fetchOrders();
     } catch (err: any) {
-      Alert.alert('Report Failed', err?.message || 'Could not report shortage.');
+      Alert.alert(
+        'Report Failed',
+        err?.response?.data?.message || err?.message || 'Could not report shortage.'
+      );
     } finally {
       setActionLoadingId(null);
     }
@@ -1008,6 +1024,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
               {isExpanded && order.items.length > 0 && (
                 <View style={styles.itemsBox}>
                   {order.items.map((item, idx) => {
+                    const isUnavailable = (item as any).status === 'unavailable';
                     const qtyBadge =
                       item.quantity > 1 ? `${item.quantity} × ${item.unit}` : item.unit;
                     return (
@@ -1016,16 +1033,40 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                         style={[
                           styles.itemRow,
                           idx < order.items.length - 1 && styles.itemRowBorder,
+                          isUnavailable && { opacity: 0.55 },
                         ]}
                       >
-                        <View style={styles.itemBullet} />
+                        <View
+                          style={[
+                            styles.itemBullet,
+                            isUnavailable && { backgroundColor: '#DC2626' },
+                          ]}
+                        />
                         <View style={styles.itemNameWrapper}>
-                          <Text style={styles.itemName} numberOfLines={1}>
+                          <Text
+                            style={[
+                              styles.itemName,
+                              isUnavailable && { textDecorationLine: 'line-through', color: '#64748B' },
+                            ]}
+                            numberOfLines={1}
+                          >
                             {item.name}
                           </Text>
                         </View>
-                        <View style={styles.itemWeightBadge}>
-                          <Text style={styles.itemWeightText}>{qtyBadge}</Text>
+                        <View
+                          style={[
+                            styles.itemWeightBadge,
+                            isUnavailable && { backgroundColor: '#FEE2E2' },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.itemWeightText,
+                              isUnavailable && { color: '#DC2626' },
+                            ]}
+                          >
+                            {isUnavailable ? 'Out of stock' : qtyBadge}
+                          </Text>
                         </View>
                       </View>
                     );
@@ -1034,35 +1075,42 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
               )}
 
               {/* Action / Status Footer */}
-              {order.status === 'pending' && (
-                <View style={styles.actionRow}>
-                  <TouchableOpacity
-                    style={styles.missingItemBtn}
-                    activeOpacity={0.7}
-                    disabled={isBusy}
-                    onPress={() => handleRejectOrder(order)}
-                  >
-                    <Ionicons name="close-circle-outline" size={15} color="#DC2626" style={{ marginRight: 4 }} />
-                    <Text style={styles.missingItemBtnText}>Reject</Text>
-                  </TouchableOpacity>
+              {order.status === 'pending' && (() => {
+                const isDeadlineExpired =
+                  Boolean(order.acceptDeadline) &&
+                  new Date(order.acceptDeadline!).getTime() <= nowTickMs;
+                return (
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity
+                      style={[styles.missingItemBtn, isDeadlineExpired && { opacity: 0.45 }]}
+                      activeOpacity={0.7}
+                      disabled={isBusy || isDeadlineExpired}
+                      onPress={() => handleRejectOrder(order)}
+                    >
+                      <Ionicons name="close-circle-outline" size={15} color="#DC2626" style={{ marginRight: 4 }} />
+                      <Text style={styles.missingItemBtnText}>Reject</Text>
+                    </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={styles.primaryPackBtn}
-                    activeOpacity={0.85}
-                    disabled={isBusy}
-                    onPress={() => handleAcceptOrder(order)}
-                  >
-                    {isBusy ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <>
-                        <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                        <Text style={styles.primaryPackBtnText}>Accept Order ({order.items.length})</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              )}
+                    <TouchableOpacity
+                      style={[styles.primaryPackBtn, isDeadlineExpired && { opacity: 0.45 }]}
+                      activeOpacity={0.85}
+                      disabled={isBusy || isDeadlineExpired}
+                      onPress={() => handleAcceptOrder(order)}
+                    >
+                      {isBusy ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <Ionicons name="checkmark-circle-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                          <Text style={styles.primaryPackBtnText}>
+                            {isDeadlineExpired ? 'Expired' : `Accept Order (${order.items.length})`}
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
 
               {order.status === 'accepted' && (
                 <View style={styles.actionRow}>
@@ -1095,21 +1143,33 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
               )}
 
               {isPacking && (
-                <TouchableOpacity
-                  style={styles.primaryPackBtnFull}
-                  activeOpacity={0.85}
-                  onPress={() =>
-                    navigation.navigate('VendorPack', {
-                      partId: order.partId,
-                      orderCode: displayCode,
-                      items: order.items,
-                      subtotalPaise: order.subtotalPaise,
-                    })
-                  }
-                >
-                  <Ionicons name="scale-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.primaryPackBtnText}>Continue Packing & Weighing →</Text>
-                </TouchableOpacity>
+                <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    style={styles.missingItemBtn}
+                    activeOpacity={0.7}
+                    disabled={isBusy}
+                    onPress={() => handleReportShortage(order)}
+                  >
+                    <Ionicons name="alert-circle-outline" size={15} color="#DC2626" style={{ marginRight: 4 }} />
+                    <Text style={styles.missingItemBtnText}>Shortage</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.primaryPackBtn}
+                    activeOpacity={0.85}
+                    onPress={() =>
+                      navigation.navigate('VendorPack', {
+                        partId: order.partId,
+                        orderCode: displayCode,
+                        items: order.items,
+                        subtotalPaise: order.subtotalPaise,
+                      })
+                    }
+                  >
+                    <Ionicons name="scale-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Text style={styles.primaryPackBtnText}>Continue Packing →</Text>
+                  </TouchableOpacity>
+                </View>
               )}
 
               {isReady && (
@@ -1169,7 +1229,7 @@ export const VendorOrdersScreen: React.FC<{ navigation: any }> = ({ navigation }
                     <Text style={styles.deliveredText}>Delivered</Text>
                   </View>
                   <Text style={styles.settledText}>
-                    {order.settlementStatus === 'settled' ? 'Settled to UPI' : 'Pending 9:30 PM Batch'}
+                    {order.settlementStatus === 'settled' ? 'Settled' : 'Pending 9:30 PM Batch'}
                   </Text>
                 </View>
               )}

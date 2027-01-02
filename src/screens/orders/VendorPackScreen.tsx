@@ -26,7 +26,10 @@ export const VendorPackScreen: React.FC<{ navigation: any; route: any }> = ({
     items: [],
   };
 
-  const itemList = Array.isArray(items) ? items : [];
+  // Exclude items already marked unavailable via Shortage so the vendor isn't blocked from sealing the pack
+  const itemList = Array.isArray(items)
+    ? items.filter((it: any) => String(it?.status || 'included') !== 'unavailable')
+    : [];
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
   const [weightGrams, setWeightGrams] = useState<string>('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);

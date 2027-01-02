@@ -166,7 +166,10 @@ export async function registerVendorPushToken(
   }
 }
 
-export function attachVendorPushListeners(onOpenOrders?: () => void): () => void {
+export function attachVendorPushListeners(
+  onOpenOrders?: () => void,
+  vendorId?: string
+): () => void {
   const fb = getFirebaseMessagingModule();
   const Notifications = getExpoNotifications();
   const cleanups: Array<() => void> = [];
@@ -221,7 +224,8 @@ export function attachVendorPushListeners(onOpenOrders?: () => void): () => void
           await dusmintApi.registerPushToken(
             newToken,
             Platform.OS === 'ios' ? 'ios' : 'android',
-            'dusmint_vendor'
+            'dusmint_vendor',
+            vendorId
           );
         } catch {}
       };

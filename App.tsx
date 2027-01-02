@@ -400,7 +400,7 @@ export default function App() {
           navigationRef.navigate('Tabs', { screen: 'VendorOrders' });
         } catch {}
       }
-    });
+    }, activeVendorId);
     return () => cleanupPush();
   }, [isAuthenticated, authToken, activeVendorId]);
 
@@ -413,11 +413,6 @@ export default function App() {
         } catch {}
         const store = useVendorAuthStore.getState();
         store.setPendingOrdersCount((store.pendingOrdersCount || 0) + 1);
-        emitNewOrderPushSignal({
-          type: 'dusmint_new_order',
-          partId: evt.payload?.partId || '',
-          orderNumber: evt.payload?.orderNumber || '',
-        });
       }
     });
     return () => unsubOrdersWs();
