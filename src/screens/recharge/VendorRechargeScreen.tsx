@@ -227,16 +227,30 @@ function formatContinuousRemaining(expiresAt?: string | null): string {
 function formatHistoryDate(isoString: string): string {
   try {
     const d = new Date(isoString);
+    const sameYear = d.getFullYear() === new Date().getFullYear();
     return d.toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
-      year: 'numeric',
+      ...(sameYear ? {} : { year: 'numeric' }),
       hour: '2-digit',
       minute: '2-digit',
     });
   } catch {
     return isoString;
   }
+}
+
+function formatCompactPlanTitle(name: string): string {
+  const clean = (name || '').trim();
+  if (/daily/i.test(clean)) return 'Daily';
+  if (/monthly/i.test(clean)) return 'Monthly';
+  if (/weekly/i.test(clean)) return 'Weekly';
+  return clean.replace(/\s*pack$/i, '') || clean;
+}
+
+function formatRupeeClean(amount: number): string {
+  const rounded = Math.round(amount * 100) / 100;
+  return Number.isInteger(rounded) ? `₹${rounded}` : `₹${rounded.toFixed(2)}`;
 }
 
 const GlowingStatusDot = ({ active }: { active: boolean }) => {
@@ -1013,13 +1027,12 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
           </View>
         ) : (
           <>
-            {/* 1. Usable Balance & Apply Promo Code */}
-            <View style={styles.card}>
+            {/* 1. Unified Promo Credits Card (merges Balance + Apply Code + Toggle into 1 clean block) */}
+            <View style={styles.walletCard}>
               <View style={styles.rowBetween}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.mutedUpperLabel}>USABLE BALANCE</Text>
-                  <Text style={styles.balanceText}>₹{promoBalance.toFixed(2)}</Text>
-                  <Text style={styles.subMutedText}>Coupon &amp; Promo Credits</Text>
+                <View style={styles.walletLeft}>
+                  <Text style={styles.walletLabel}>Promo Credits</Text>
+                  <Text style={styles.walletAmount}>{formatRupeeClean(promoBalance)}</Text>
                 </View>
 
                 <TouchableOpacity
@@ -1031,35 +1044,31 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                   }}
                   style={styles.applyPromoBtn}
                 >
-                  <Ionicons name="pricetag-outline" size={15} color="#047A36" style={{ marginRight: 6 }} />
-                  <Text style={styles.applyPromoText}>Apply Promo</Text>
+                  <Ionicons name="pricetag-outline" size={14} color="#047A36" style={{ marginRight: 5 }} />
+                  <Text style={styles.applyPromoText}>Promo Code</Text>
                 </TouchableOpacity>
               </View>
-            </View>
 
-            {/* 2. Promo Balance Toggle (Shown when usable balance >= ₹1) */}
-            {promoBalance >= 1 && (
-              <View style={styles.promoApplyCard}>
-                <View style={styles.rowBetween}>
-                  <View style={styles.promoLeftRow}>
-                    <View style={styles.promoIconCircle}>
-                      <Ionicons name="gift-outline" size={20} color="#047A36" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.promoBadgeTitleRow}>
-                        <Text style={styles.promoTitleText}>₹{promoBalance.toFixed(0)} Promo Balance</Text>
-                        {usePromoBalance && (
-                          <View style={styles.appliedPill}>
-                            <Text style={styles.appliedPillText}>APPLIED</Text>
-                          </View>
-                        )}
-                      </View>
-                      <Text style={styles.subMutedText}>
-                        {usePromoBalance
-                          ? `Deducting ₹${appliedDiscountRs} from selected pack`
-                          : 'Turn on to apply promo balance'}
-                      </Text>
-                    </View>
+              {promoBalance >= 1 && (
+                <View style={styles.walletToggleRow}>
+                  <View style={styles.walletToggleLeft}>
+                    <Ionicons
+                      name="gift-outline"
+                      size={16}
+                      color={usePromoBalance ? '#047A36' : '#64748B'}
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text
+                      style={[
+                        styles.walletToggleText,
+                        usePromoBalance && styles.walletToggleTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {usePromoBalance
+                        ? `Using ₹${appliedDiscountRs} on this pack`
+                        : 'Use promo credit on pack'}
+                    </Text>
                   </View>
 
                   <ModernToggleSwitch
@@ -1068,93 +1077,90 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                     onValueChange={handleTogglePromoBalance}
                   />
                 </View>
-              </View>
-            )}
+              )}
+            </View>
 
-            {/* 4. Select Recharge Pack (Daily ₹9 / Monthly ₹199) */}
-            <Text style={styles.sectionTitle}>Select Recharge Pack</Text>
+            {/* 2. Choose Pack (Side-by-Side 2-Column Comparison Grid) */}
+            <Text style={styles.sectionTitle}>Choose Pack</Text>
 
-            <View style={{ marginBottom: 14 }}>
-              {plans.map((plan) => {
-                const isSelected = selectedPlanId === plan.id;
-                const originalRs = Math.round(plan.original_price / 100);
-                const currentPrice =
-                  displayedPrices[plan.id] !== undefined
-                    ? displayedPrices[plan.id]
-                    : Math.round(plan.price / 100);
+            <View style={styles.plansSection}>
+              <View style={styles.plansGrid}>
+                {plans.map((plan) => {
+                  const isSelected = selectedPlanId === plan.id;
+                  const originalRs = Math.round(plan.original_price / 100);
+                  const currentPrice =
+                    displayedPrices[plan.id] !== undefined
+                      ? displayedPrices[plan.id]
+                      : Math.round(plan.price / 100);
+                  const isBestValue = plan.badge === 'best_value';
 
-                return (
-                  <TouchableOpacity
-                    key={plan.id}
-                    onPress={() => setSelectedPlanId(plan.id)}
-                    activeOpacity={0.85}
-                    style={[
-                      styles.planCard,
-                      isSelected ? styles.planCardSelected : styles.planCardDefault,
-                    ]}
-                  >
-                    <View style={styles.rowBetween}>
-                      <View style={styles.planLeftRow}>
-                        <View
+                  return (
+                    <TouchableOpacity
+                      key={plan.id}
+                      onPress={() => setSelectedPlanId(plan.id)}
+                      activeOpacity={0.86}
+                      style={[
+                        styles.planGridCard,
+                        isSelected ? styles.planCardSelected : styles.planCardDefault,
+                      ]}
+                    >
+                      {isBestValue && (
+                        <View style={styles.bestValueFloatingTag}>
+                          <Text style={styles.bestValueFloatingText}>BEST VALUE</Text>
+                        </View>
+                      )}
+
+                      <View style={styles.planGridTopRow}>
+                        <Text
                           style={[
-                            styles.radioOuter,
-                            { borderColor: isSelected ? '#047A36' : '#94A3B8' },
+                            styles.planTitle,
+                            { color: isSelected ? '#047A36' : '#0F172A' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {formatCompactPlanTitle(plan.name)}
+                        </Text>
+
+                        {isSelected ? (
+                          <View style={styles.radioSelectedCheck}>
+                            <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                          </View>
+                        ) : (
+                          <View style={styles.radioUnselectedRing} />
+                        )}
+                      </View>
+
+                      <Text style={styles.planDurationSub}>
+                        {plan.duration_hours >= 720
+                          ? '30 Days'
+                          : `${plan.duration_hours} Hours`}
+                      </Text>
+
+                      <View style={styles.planPriceRow}>
+                        <Text
+                          style={[
+                            styles.planPriceText,
+                            { color: isSelected ? '#047A36' : '#0F172A' },
                           ]}
                         >
-                          {isSelected && <View style={styles.radioInner} />}
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={[
-                              styles.planTitle,
-                              { color: isSelected ? '#047A36' : '#0F172A' },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {plan.name}
-                          </Text>
-                          <Text style={styles.planDurationSub}>
-                            {plan.duration_hours >= 720
-                              ? '30 Days validity'
-                              : `${plan.duration_hours} Hours validity`}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.planPriceCol}>
-                        <View style={styles.planPriceRow}>
-                          <Text
-                            style={[
-                              styles.planPriceText,
-                              { color: isSelected ? '#047A36' : '#0F172A' },
-                            ]}
-                          >
-                            ₹{currentPrice}
-                          </Text>
+                          ₹{currentPrice}
+                        </Text>
+                        {originalRs > currentPrice && (
                           <Text style={styles.planStrikeText}>₹{originalRs}</Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    {(plan.discount_label || plan.badge === 'best_value') && (
-                      <View style={styles.planBadgesRow}>
-                        {plan.discount_label && (
-                          <View style={styles.discountBadge}>
-                            <Text style={styles.discountBadgeText}>{plan.discount_label}</Text>
-                          </View>
-                        )}
-                        {plan.badge === 'best_value' && (
-                          <View style={styles.bestValueBadge}>
-                            <Text style={styles.bestValueBadgeText}>BEST VALUE</Text>
-                          </View>
                         )}
                       </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
 
-              <Animated.View style={{ transform: [{ scale: buttonScaleAnim }], marginTop: 4 }}>
+                      {plan.discount_label ? (
+                        <Text style={styles.planSaveInlineText}>
+                          Save {plan.discount_label.replace(/\s*off/i, '')}
+                        </Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Animated.View style={{ transform: [{ scale: buttonScaleAnim }], marginTop: 14 }}>
                 <TouchableOpacity
                   activeOpacity={0.88}
                   disabled={paying || !selectedPlan}
@@ -1164,27 +1170,27 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                   {paying ? (
                     <View style={styles.rowCenter}>
                       <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
-                      <Text style={styles.payCtaText}>Processing Payment...</Text>
+                      <Text style={styles.payCtaText}>Processing...</Text>
                     </View>
                   ) : (
                     <Text style={styles.payCtaText}>
                       {displayedFinalPayable <= 0
-                        ? `Activate ${selectedPlan?.name || 'Pack'} for ₹0`
+                        ? `Activate ${selectedPlan?.name || 'Pack'} • Free`
                         : isPassActive
-                        ? `Extend Pack • Pay ₹${displayedFinalPayable}`
-                        : `Pay ₹${displayedFinalPayable} & Activate Pack`}
+                        ? `Extend ${selectedPlan?.name || 'Pack'} • ₹${displayedFinalPayable}`
+                        : `Pay ₹${displayedFinalPayable} • ${selectedPlan?.name || 'Pack'}`}
                     </Text>
                   )}
                 </TouchableOpacity>
               </Animated.View>
             </View>
 
-            {/* 5. Recharge History (Paginated 5 per page) */}
+            {/* 3. Clean Grouped Recharge History */}
             <View style={styles.historyHeaderRow}>
-              <Text style={styles.sectionTitleNoMargin}>Recharge History</Text>
-              {history.length > 0 && (
+              <Text style={styles.sectionTitleNoMargin}>Recent Recharges</Text>
+              {history.length > ITEMS_PER_PAGE && (
                 <Text style={styles.historyCountText}>
-                  Showing {startIndex + 1}-{Math.min(startIndex + ITEMS_PER_PAGE, history.length)} of{' '}
+                  {startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, history.length)} of{' '}
                   {history.length}
                 </Text>
               )}
@@ -1192,16 +1198,16 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
 
             {history.length === 0 ? (
               <View style={styles.emptyHistoryCard}>
-                <Ionicons name="receipt-outline" size={28} color="#94A3B8" style={{ marginBottom: 8 }} />
-                <Text style={styles.emptyHistoryTitle}>No Recharges Yet</Text>
+                <Ionicons name="receipt-outline" size={24} color="#94A3B8" style={{ marginBottom: 6 }} />
+                <Text style={styles.emptyHistoryTitle}>No recharges yet</Text>
                 <Text style={styles.emptyHistorySub}>
-                  Purchased packs and promo passes will appear here.
+                  Your activated packs will appear here.
                 </Text>
               </View>
             ) : (
               <>
-                <View style={{ gap: 10 }}>
-                  {paginatedHistory.map((item) => {
+                <View style={styles.historyGroupCard}>
+                  {paginatedHistory.map((item, idx) => {
                     const isExpiredNow =
                       item.status === 'active' &&
                       item.expires_at &&
@@ -1211,9 +1217,17 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                     const isFail = displayStatus === 'failed';
                     const priceRs =
                       item.amount_paid > 0 ? `₹${(item.amount_paid / 100).toFixed(0)}` : 'Free';
+                    const statusLabel =
+                      isAct ? 'Active' : isFail ? 'Failed' : 'Expired';
 
                     return (
-                      <View key={item.id} style={styles.historyCard}>
+                      <View
+                        key={item.id}
+                        style={[
+                          styles.historyRowItem,
+                          idx < paginatedHistory.length - 1 && styles.historyRowDivider,
+                        ]}
+                      >
                         <View style={styles.historyLeftRow}>
                           <View
                             style={[
@@ -1223,7 +1237,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                           >
                             <Ionicons
                               name={isFail ? 'alert-circle-outline' : 'flash-outline'}
-                              size={18}
+                              size={16}
                               color={isFail ? '#DC2626' : '#047A36'}
                             />
                           </View>
@@ -1237,25 +1251,28 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
 
                         <View style={{ alignItems: 'flex-end' }}>
                           <Text style={styles.historyAmount}>{priceRs}</Text>
-                          <View
-                            style={[
-                              styles.historyStatusPill,
-                              isAct
-                                ? styles.statusActiveBg
-                                : isFail
-                                ? styles.statusFailBg
-                                : styles.statusMutedBg,
-                            ]}
-                          >
+                          <View style={styles.historyStatusInline}>
+                            <View
+                              style={[
+                                styles.historyStatusDot,
+                                {
+                                  backgroundColor: isAct
+                                    ? '#16A34A'
+                                    : isFail
+                                    ? '#DC2626'
+                                    : '#94A3B8',
+                                },
+                              ]}
+                            />
                             <Text
                               style={[
-                                styles.historyStatusText,
+                                styles.historyStatusLabel,
                                 {
                                   color: isAct ? '#15803D' : isFail ? '#DC2626' : '#64748B',
                                 },
                               ]}
                             >
-                              {displayStatus}
+                              {statusLabel}
                             </Text>
                           </View>
                         </View>
@@ -1513,30 +1530,85 @@ const styles = StyleSheet.create({
   headerActivePill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#BBF7D0',
     paddingHorizontal: 11,
-    paddingVertical: 6,
+    height: 28,
     borderRadius: 999,
   },
   headerActivePillText: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 11.5,
+    lineHeight: 14,
     color: '#047A36',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   loadingWrap: {
     paddingTop: 60,
     alignItems: 'center',
   },
-  card: {
+  walletCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    borderWidth: 1.5,
+    borderRadius: 18,
+    borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 16,
-    marginBottom: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 20,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  walletLeft: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  walletLabel: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#64748B',
+    marginBottom: 2,
+  },
+  walletAmount: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 26,
+    lineHeight: 30,
+    color: '#0F172A',
+    includeFontPadding: false,
+  },
+  walletToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    marginTop: 12,
+    paddingTop: 12,
+  },
+  walletToggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    paddingRight: 10,
+  },
+  walletToggleText: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 13,
+    lineHeight: 16,
+    color: '#475569',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+    flex: 1,
+  },
+  walletToggleTextActive: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    color: '#047A36',
   },
   rowBetween: {
     flexDirection: 'row',
@@ -1548,44 +1620,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mutedUpperLabel: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 11,
-    color: '#64748B',
-    letterSpacing: 0.6,
-    marginBottom: 4,
-  },
-  balanceText: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 28,
-    color: '#0F172A',
-  },
-  subMutedText: {
-    fontFamily: 'PlusJakartaSans-Medium',
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 3,
-  },
   applyPromoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#BBF7D0',
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: 12,
   },
   applyPromoText: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 12.5,
+    fontSize: 12,
+    lineHeight: 15,
     color: '#047A36',
-  },
-  statusHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   dotWrap: {
     width: 10,
@@ -1612,103 +1664,33 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#94A3B8',
   },
-  activePlanTitle: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 18,
-    color: '#0F172A',
-  },
-  remainingBadge: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  remainingValue: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 13,
-    color: '#047A36',
-  },
-  remainingSub: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 9,
-    color: '#047A36',
-    letterSpacing: 0.5,
-    marginTop: 1,
-  },
   offlineBadge: {
     backgroundColor: '#F1F5F9',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    height: 28,
     borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   offlineBadgeText: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 11,
+    fontSize: 10.5,
+    lineHeight: 13,
     color: '#64748B',
     letterSpacing: 0.4,
-  },
-  promoApplyCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: '#BBF7D0',
-    padding: 15,
-    marginBottom: 16,
-  },
-  promoLeftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-    paddingRight: 10,
-  },
-  promoIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  promoBadgeTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  promoTitleText: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 14,
-    color: '#0F172A',
-  },
-  appliedPill: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  appliedPillText: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 9,
-    color: '#047A36',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   toggleTrack: {
-    width: 46,
-    height: 26,
-    borderRadius: 13,
+    width: 44,
+    height: 24,
+    borderRadius: 12,
     justifyContent: 'center',
   },
   toggleThumb: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#FFFFFF',
     shadowColor: '#000',
     shadowOpacity: 0.16,
@@ -1718,21 +1700,29 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 16,
+    fontSize: 15.5,
     color: '#0F172A',
-    marginBottom: 10,
-    marginTop: 2,
+    marginBottom: 12,
   },
   sectionTitleNoMargin: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 16,
+    fontSize: 15.5,
     color: '#0F172A',
   },
-  planCard: {
+  plansSection: {
+    marginBottom: 22,
+  },
+  plansGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  planGridCard: {
+    flex: 1,
     borderRadius: 18,
-    padding: 15,
-    marginBottom: 10,
-    borderWidth: 2,
+    padding: 14,
+    paddingTop: 16,
+    borderWidth: 1.5,
+    position: 'relative',
   },
   planCardDefault: {
     backgroundColor: '#FFFFFF',
@@ -1741,40 +1731,60 @@ const styles = StyleSheet.create({
   planCardSelected: {
     backgroundColor: '#F0FDF4',
     borderColor: '#047A36',
-  },
-  planLeftRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-    paddingRight: 8,
-  },
-  radioOuter: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
     borderWidth: 2,
+  },
+  bestValueFloatingTag: {
+    position: 'absolute',
+    top: -10,
+    right: 12,
+    backgroundColor: '#047A36',
+    paddingHorizontal: 8,
+    height: 20,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  bestValueFloatingText: {
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 9,
+    lineHeight: 11,
+    letterSpacing: 0.4,
+    color: '#FFFFFF',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+  planGridTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  radioSelectedCheck: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#047A36',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioUnselectedRing: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
   },
   planTitle: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 15.5,
+    fontSize: 15,
+    lineHeight: 19,
+    includeFontPadding: false,
   },
   planDurationSub: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
     color: '#64748B',
-    marginTop: 1,
-  },
-  planPriceCol: {
-    alignItems: 'flex-end',
+    marginBottom: 12,
   },
   planPriceRow: {
     flexDirection: 'row',
@@ -1783,7 +1793,9 @@ const styles = StyleSheet.create({
   },
   planPriceText: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 20,
+    fontSize: 22,
+    lineHeight: 26,
+    includeFontPadding: false,
   },
   planStrikeText: {
     fontFamily: 'PlusJakartaSans-Medium',
@@ -1791,61 +1803,36 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     textDecorationLine: 'line-through',
   },
-  planBadgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-    paddingLeft: 32,
-  },
-  discountBadge: {
-    backgroundColor: '#DCFCE7',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  discountBadgeText: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 10,
+  planSaveInlineText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 11,
     color: '#15803D',
-  },
-  bestValueBadge: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#047A36',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  bestValueBadgeText: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 10,
-    color: '#047A36',
+    marginTop: 4,
   },
   payCtaBtn: {
     backgroundColor: '#047A36',
-    borderRadius: 16,
-    paddingVertical: 15,
+    borderRadius: 15,
+    height: 52,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#047A36',
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.22,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    elevation: 3,
   },
   payCtaText: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 15,
+    lineHeight: 18,
     color: '#FFFFFF',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   historyHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
     marginBottom: 10,
   },
   historyCountText: {
@@ -1854,94 +1841,97 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   emptyHistoryCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1.5,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 24,
+    paddingVertical: 22,
+    paddingHorizontal: 20,
     alignItems: 'center',
   },
   emptyHistoryTitle: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 15,
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 14,
     color: '#0F172A',
   },
   emptyHistorySub: {
     fontFamily: 'PlusJakartaSans-Medium',
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#64748B',
-    marginTop: 4,
+    marginTop: 3,
     textAlign: 'center',
   },
-  historyCard: {
+  historyGroupCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    borderWidth: 1.5,
+    borderRadius: 18,
+    borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 14,
+    overflow: 'hidden',
+  },
+  historyRowItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  historyRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
   historyLeftRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 11,
     flex: 1,
     paddingRight: 8,
   },
   historyIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
   historyIconBrand: {
     backgroundColor: '#ECFDF5',
-    borderColor: '#BBF7D0',
   },
   historyIconFail: {
     backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
   },
   historyPlanName: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 14.5,
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 14,
     color: '#0F172A',
   },
   historyDate: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 11.5,
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
   },
   historyAmount: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 14.5,
+    fontSize: 14,
     color: '#0F172A',
-    marginBottom: 4,
+    marginBottom: 2,
   },
-  historyStatusPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
+  historyStatusInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
-  statusActiveBg: {
-    backgroundColor: '#DCFCE7',
+  historyStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  statusFailBg: {
-    backgroundColor: '#FEE2E2',
-  },
-  statusMutedBg: {
-    backgroundColor: '#F1F5F9',
-  },
-  historyStatusText: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontSize: 9.5,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+  historyStatusLabel: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 11,
+    lineHeight: 13,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   paginationRow: {
     flexDirection: 'row',

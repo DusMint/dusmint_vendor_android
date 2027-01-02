@@ -1236,9 +1236,15 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
                       <TouchableOpacity
                         style={styles.newItemStepBtn}
                         onPress={() =>
-                          setPendingNewItem((prev) =>
-                            prev ? { ...prev, stockKg: Math.max(1, prev.stockKg - 1) } : null
-                          )
+                          setPendingNewItem((prev) => {
+                            if (!prev) return null;
+                            if (prev.stockKg > 1) return { ...prev, stockKg: prev.stockKg - 1 };
+                            if (prev.stockKg === 1 && prev.stockGrams > 0) return { ...prev, stockKg: 0 };
+                            if (prev.stockKg === 0 && prev.stockGrams > 100) {
+                              return { ...prev, stockGrams: prev.stockGrams - 100 };
+                            }
+                            return prev;
+                          })
                         }
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 4 }}
                       >
