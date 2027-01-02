@@ -371,23 +371,29 @@ const styles = StyleSheet.create({
   verifiedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#BBF7D0',
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 999,
     marginTop: 10,
+    flexShrink: 0,
   },
   verifiedText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 11.5,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
   },
   copyChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -400,6 +406,9 @@ const styles = StyleSheet.create({
   copyChipText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#475569',
   },
   shareBtn: {
@@ -416,6 +425,9 @@ const styles = StyleSheet.create({
   shareBtnText: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 15,
+    lineHeight: 19,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
 });

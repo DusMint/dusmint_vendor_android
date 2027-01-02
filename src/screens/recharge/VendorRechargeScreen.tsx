@@ -9,7 +9,6 @@ import {
   RefreshControl,
   StatusBar,
   Animated,
-  Modal,
   TextInput,
   Easing,
   AppState,
@@ -18,6 +17,8 @@ import {
   BackHandler,
   NativeModules,
   Keyboard,
+  KeyboardAvoidingView,
+  TouchableWithoutFeedback,
   Platform,
   Dimensions,
 } from 'react-native';
@@ -372,28 +373,77 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
   const pollTimerRef = useRef<any>(null);
   const isPollingRef = useRef(false);
 
-  // Promo redeem modal
+  // Promo redeem in-tree animated overlay (direct Android IMM keyboard focus without native Dialog blocking)
   const [showPromoModal, setShowPromoModal] = useState(false);
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [promoError, setPromoError] = useState<string | null>(null);
   const [redeemingPromo, setRedeemingPromo] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const promoInputRef = useRef<TextInput>(null);
+  const promoModalFadeAnim = useRef(new Animated.Value(0)).current;
+  const promoModalScaleAnim = useRef(new Animated.Value(0.92)).current;
 
-  const focusPromoInput = useCallback(() => {
+  const handleOpenPromoModal = useCallback(() => {
+    setPromoError(null);
+    setPromoCodeInput('');
+    setShowPromoModal(true);
+    promoModalFadeAnim.setValue(0);
+    promoModalScaleAnim.setValue(0.92);
+    Animated.parallel([
+      Animated.timing(promoModalFadeAnim, {
+        toValue: 1,
+        duration: 180,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }),
+      Animated.spring(promoModalScaleAnim, {
+        toValue: 1,
+        friction: 8,
+        tension: 65,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    requestAnimationFrame(() => {
+      promoInputRef.current?.focus();
+    });
     setTimeout(() => {
       promoInputRef.current?.focus();
-    }, 80);
-  }, []);
+    }, 45);
+    setTimeout(() => {
+      promoInputRef.current?.focus();
+    }, 130);
+  }, [promoModalFadeAnim, promoModalScaleAnim]);
+
+  const handleClosePromoModal = useCallback(() => {
+    Keyboard.dismiss();
+    Animated.parallel([
+      Animated.timing(promoModalFadeAnim, {
+        toValue: 0,
+        duration: 140,
+        easing: Easing.in(Easing.ease),
+        useNativeDriver: true,
+      }),
+      Animated.timing(promoModalScaleAnim, {
+        toValue: 0.92,
+        duration: 140,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setShowPromoModal(false);
+      setPromoCodeInput('');
+      setPromoError(null);
+    });
+  }, [promoModalFadeAnim, promoModalScaleAnim]);
 
   useEffect(() => {
-    if (showPromoModal) {
-      const t = setTimeout(() => {
-        promoInputRef.current?.focus();
-      }, 140);
-      return () => clearTimeout(t);
-    }
-  }, [showPromoModal]);
+    if (!showPromoModal) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleClosePromoModal();
+      return true;
+    });
+    return () => sub.remove();
+  }, [showPromoModal, handleClosePromoModal]);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -936,6 +986,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
     try {
       const res = await dusmintApi.redeemVendorPromoCode(clean, activeVendor?.id);
       if (res?.success) {
+        Keyboard.dismiss();
         setShowPromoModal(false);
         setPromoCodeInput('');
         await loadData();
@@ -1037,11 +1088,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
 
                 <TouchableOpacity
                   activeOpacity={0.85}
-                  onPress={() => {
-                    setPromoError(null);
-                    setPromoCodeInput('');
-                    setShowPromoModal(true);
-                  }}
+                  onPress={handleOpenPromoModal}
                   style={styles.applyPromoBtn}
                 >
                   <Ionicons name="pricetag-outline" size={14} color="#047A36" style={{ marginRight: 5 }} />
@@ -1434,71 +1481,87 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
         </Animated.View>
       )}
 
-      {/* Apply Promo Code Modal (Positioned just above keyboard, strictly 6 alphanumeric chars) */}
-      <Modal
-        visible={showPromoModal}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onShow={focusPromoInput}
-        onRequestClose={() => setShowPromoModal(false)}
-      >
-        <View
+      {/* Apply Promo Code In-Tree Overlay (Direct Android keyboard auto-open, strictly 6 alphanumeric chars) */}
+      {showPromoModal && (
+        <Animated.View
           style={[
-            styles.modalBackdrop,
-            {
-              justifyContent: keyboardHeight > 0 ? 'flex-end' : 'center',
-              paddingBottom: keyboardHeight > 0 ? keyboardHeight + 14 : 0,
-            },
+            StyleSheet.absoluteFillObject,
+            styles.promoOverlayRoot,
+            { opacity: promoModalFadeAnim },
           ]}
         >
-          <View style={styles.modalCard}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.modalTitle}>Apply Promo Code</Text>
-              <TouchableOpacity onPress={() => setShowPromoModal(false)} style={styles.toastCloseBtn}>
-                <Ionicons name="close" size={18} color="#475569" />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.modalSub}>
-              Enter your 6-character promo code.
-            </Text>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={{ flex: 1 }}
+          >
+            <TouchableWithoutFeedback onPress={handleClosePromoModal}>
+              <View
+                style={[
+                  styles.modalBackdrop,
+                  {
+                    justifyContent: keyboardHeight > 0 ? 'flex-end' : 'center',
+                    paddingBottom: keyboardHeight > 0 ? keyboardHeight + 16 : 60,
+                  },
+                ]}
+              >
+                <TouchableWithoutFeedback>
+                  <Animated.View
+                    style={[
+                      styles.modalCard,
+                      { transform: [{ scale: promoModalScaleAnim }] },
+                    ]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.modalTitle}>Apply Promo Code</Text>
+                      <TouchableOpacity onPress={handleClosePromoModal} style={styles.toastCloseBtn}>
+                        <Ionicons name="close" size={18} color="#475569" />
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.modalSub}>
+                      Enter your 6-character promo code.
+                    </Text>
 
-            <TextInput
-              ref={promoInputRef}
-              value={promoCodeInput}
-              onChangeText={(txt) => {
-                setPromoError(null);
-                setPromoCodeInput(txt.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
-              }}
-              placeholder="Enter your code"
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="characters"
-              autoCorrect={false}
-              autoFocus
-              maxLength={6}
-              style={styles.promoInput}
-            />
+                    <TextInput
+                      ref={promoInputRef}
+                      value={promoCodeInput}
+                      onChangeText={(txt) => {
+                        setPromoError(null);
+                        setPromoCodeInput(txt.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
+                      }}
+                      placeholder="Enter your code"
+                      placeholderTextColor="#94A3B8"
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      autoFocus={true}
+                      showSoftInputOnFocus={true}
+                      maxLength={6}
+                      style={styles.promoInput}
+                    />
 
-            {promoError && <Text style={styles.promoErrorText}>{promoError}</Text>}
+                    {promoError && <Text style={styles.promoErrorText}>{promoError}</Text>}
 
-            <TouchableOpacity
-              onPress={handleRedeemPromo}
-              disabled={promoCodeInput.length !== 6 || redeemingPromo}
-              activeOpacity={0.85}
-              style={[
-                styles.redeemBtn,
-                (promoCodeInput.length !== 6 || redeemingPromo) && { opacity: 0.6 },
-              ]}
-            >
-              {redeemingPromo ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.redeemBtnText}>Redeem Code</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+                    <TouchableOpacity
+                      onPress={handleRedeemPromo}
+                      disabled={promoCodeInput.length !== 6 || redeemingPromo}
+                      activeOpacity={0.85}
+                      style={[
+                        styles.redeemBtn,
+                        (promoCodeInput.length !== 6 || redeemingPromo) && { opacity: 0.6 },
+                      ]}
+                    >
+                      {redeemingPromo ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.redeemBtnText}>Redeem Code</Text>
+                      )}
+                    </TouchableOpacity>
+                  </Animated.View>
+                </TouchableWithoutFeedback>
+              </View>
+            </TouchableWithoutFeedback>
+          </KeyboardAvoidingView>
+        </Animated.View>
+      )}
 
       {celebrationKey > 0 && <CelebrationRibbons key={celebrationKey} />}
     </SafeAreaView>
@@ -1536,8 +1599,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#BBF7D0',
     paddingHorizontal: 11,
-    height: 28,
+    paddingVertical: 6,
+    minHeight: 28,
     borderRadius: 999,
+    flexShrink: 0,
   },
   headerActivePillText: {
     fontFamily: 'PlusJakartaSans-Bold',
@@ -1628,8 +1693,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#BBF7D0',
     paddingHorizontal: 12,
-    height: 36,
+    paddingVertical: 9,
+    minHeight: 36,
     borderRadius: 12,
+    flexShrink: 0,
   },
   applyPromoText: {
     fontFamily: 'PlusJakartaSans-Bold',
@@ -1667,10 +1734,12 @@ const styles = StyleSheet.create({
   offlineBadge: {
     backgroundColor: '#F1F5F9',
     paddingHorizontal: 11,
-    height: 28,
+    paddingVertical: 6,
+    minHeight: 28,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   offlineBadgeText: {
     fontFamily: 'PlusJakartaSans-Bold',
@@ -1957,6 +2026,9 @@ const styles = StyleSheet.create({
   pageBtnText: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
   },
   pageIndicatorText: {
@@ -1986,6 +2058,9 @@ const styles = StyleSheet.create({
   pagePillText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#64748B',
   },
   pagePillTextActive: {
@@ -2045,10 +2120,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     overflow: 'hidden',
   },
+  promoOverlayRoot: {
+    zIndex: 99998,
+    elevation: 99998,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
     paddingHorizontal: 20,
   },
   modalCard: {
@@ -2110,11 +2189,15 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 16,
   },
   redeemBtnText: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 14.5,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
 });

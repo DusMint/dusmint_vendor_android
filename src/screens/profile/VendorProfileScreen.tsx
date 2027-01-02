@@ -416,6 +416,9 @@ const styles = StyleSheet.create({
   toastText: {
     color: '#FFFFFF',
     fontSize: 13,
+    lineHeight: 17,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
   },
   logoutBackdrop: {
@@ -478,6 +481,9 @@ const styles = StyleSheet.create({
   logoutCancelText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
   },
   logoutConfirmBtn: {
@@ -491,6 +497,9 @@ const styles = StyleSheet.create({
   logoutConfirmText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
 });

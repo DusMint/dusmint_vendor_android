@@ -631,6 +631,9 @@ const styles = StyleSheet.create({
   rangeTabText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#334155',
   },
   rangeTabTextActive: {
@@ -752,6 +755,9 @@ const styles = StyleSheet.create({
   payoutActionTitle: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 15,
+    lineHeight: 19,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
     marginLeft: 14,
   },
@@ -852,6 +858,9 @@ const styles = StyleSheet.create({
   },
   quickLinkText: {
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#047A36',
   },
@@ -908,11 +917,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#A7F3D0',
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   dialogStatusText: {
     fontSize: 11.5,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#047A36',
   },
@@ -1005,6 +1020,9 @@ const styles = StyleSheet.create({
   dialogDoneBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 16,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
   paginationRow: {
@@ -1017,6 +1035,7 @@ const styles = StyleSheet.create({
   pageBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 10,
@@ -1030,6 +1049,9 @@ const styles = StyleSheet.create({
   },
   pageBtnText: {
     fontSize: 11.5,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#111117',
   },
@@ -1056,6 +1078,9 @@ const styles = StyleSheet.create({
   },
   pageNumberText: {
     fontSize: 11.5,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#64748B',
   },

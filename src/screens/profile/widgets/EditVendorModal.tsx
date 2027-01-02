@@ -568,11 +568,17 @@ export const EditVendorModal: React.FC<Props> = ({
                           borderWidth: 1.2,
                           borderColor: active ? '#047A36' : '#CBD5E1',
                           backgroundColor: active ? '#ECFDF5' : '#FFFFFF',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
                         }}
                       >
                         <Text
                           style={{
                             fontSize: 12.5,
+                            lineHeight: 16,
+                            includeFontPadding: false,
+                            textAlignVertical: 'center',
                             fontFamily: 'PlusJakartaSans-SemiBold',
                             color: active ? '#047A36' : '#475569',
                           }}
@@ -612,12 +618,14 @@ export const EditVendorModal: React.FC<Props> = ({
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
+                      justifyContent: 'center',
                       backgroundColor: '#ECFDF5',
                       borderWidth: 1,
                       borderColor: '#A7F3D0',
                       borderRadius: 14,
                       paddingHorizontal: 10,
-                      paddingVertical: 4,
+                      paddingVertical: 5,
+                      flexShrink: 0,
                     }}
                   >
                     {locating ? (
@@ -625,7 +633,7 @@ export const EditVendorModal: React.FC<Props> = ({
                     ) : (
                       <Ionicons name="locate" size={14} color="#047A36" style={{ marginRight: 4 }} />
                     )}
-                    <Text style={{ fontSize: 12, fontFamily: 'PlusJakartaSans-SemiBold', color: '#047A36' }}>
+                    <Text style={{ fontSize: 12, lineHeight: 15, includeFontPadding: false, textAlignVertical: 'center', fontFamily: 'PlusJakartaSans-SemiBold', color: '#047A36' }}>
                       {locating ? 'Locating...' : 'Update GPS'}
                     </Text>
                   </TouchableOpacity>
@@ -855,6 +863,9 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 12,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#DC2626',
     fontFamily: 'PlusJakartaSans-Medium',
     flex: 1,
@@ -917,9 +928,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   changeBankBtnText: {
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#047A36',
   },
@@ -935,6 +952,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   catChipActive: {
     backgroundColor: '#ECFDF5',
@@ -942,6 +962,9 @@ const styles = StyleSheet.create({
   },
   catChipText: {
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#334155',
   },
@@ -981,6 +1004,9 @@ const styles = StyleSheet.create({
   },
   photoActionText: {
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#0F172A',
   },
@@ -1000,6 +1026,9 @@ const styles = StyleSheet.create({
   attachBtnText: {
     color: '#FFFFFF',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
   },
   attachBtnSecondary: {
@@ -1010,6 +1039,9 @@ const styles = StyleSheet.create({
   attachBtnSecondaryText: {
     color: '#0F172A',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
   },
   saveBtn: {
@@ -1031,6 +1063,9 @@ const styles = StyleSheet.create({
   saveBtnText: {
     color: '#FFFFFF',
     fontSize: 16,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
   },
 });

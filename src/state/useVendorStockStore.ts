@@ -153,20 +153,29 @@ interface VendorStockState {
   ) => { item: VendorStockItem; prevPrice: number; newPrice: number } | null;
 }
 
+function dedupeStockItems(list: VendorStockItem[]): VendorStockItem[] {
+  const seen = new Set<string>();
+  const out: VendorStockItem[] = [];
+  for (const item of list) {
+    if (!item?.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
 export const useVendorStockStore = create<VendorStockState>((set, get) => ({
   items: [],
 
   setItems: (itemsOrUpdater) => {
-    if (typeof itemsOrUpdater === 'function') {
-      set({ items: itemsOrUpdater(get().items) });
-    } else {
-      set({ items: itemsOrUpdater });
-    }
+    const next =
+      typeof itemsOrUpdater === 'function' ? itemsOrUpdater(get().items) : itemsOrUpdater;
+    set({ items: dedupeStockItems(next) });
   },
 
   addItem: (item) => {
     set((state) => ({
-      items: [item, ...state.items.filter((i) => i.id !== item.id)],
+      items: dedupeStockItems([item, ...state.items.filter((i) => i.id !== item.id)]),
     }));
   },
 

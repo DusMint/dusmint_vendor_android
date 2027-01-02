@@ -656,6 +656,18 @@ export const VendorStockScreen: React.FC = () => {
             return prev.map((i) => (i.id === item.id ? { ...i, ...item } : i));
           }
           if (action === 'added') {
+            const incomingName = (item.nameEn || '').trim().toLowerCase();
+            const optimisticIdx = prev.findIndex(
+              (i) =>
+                !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(i.id) &&
+                incomingName.length > 0 &&
+                i.nameEn.trim().toLowerCase() === incomingName
+            );
+            if (optimisticIdx !== -1) {
+              const updated = [...prev];
+              updated[optimisticIdx] = { ...updated[optimisticIdx], ...(item as VendorStockItem) };
+              return updated;
+            }
             return [item as VendorStockItem, ...prev];
           }
           return prev;
@@ -816,9 +828,16 @@ export const VendorStockScreen: React.FC = () => {
         stockGrams: newItem.stockGrams,
       });
       if (res?.item?.id) {
-        setItems((prev) =>
-          prev.map((it) => (it.id === tempId ? { ...it, ...res.item!, id: res.item!.id } : it))
-        );
+        const realId = res.item.id;
+        setItems((prev) => {
+          const alreadyHasReal = prev.some((it) => it.id === realId);
+          if (alreadyHasReal) {
+            return prev
+              .filter((it) => it.id !== tempId)
+              .map((it) => (it.id === realId ? { ...it, ...res.item!, id: realId } : it));
+          }
+          return prev.map((it) => (it.id === tempId ? { ...it, ...res.item!, id: realId } : it));
+        });
       }
     } catch {
       setItems((prev) => prev.filter((it) => it.id !== tempId));
@@ -1141,21 +1160,33 @@ const styles = StyleSheet.create({
   metricValActive: {
     fontFamily: 'PlusJakartaSans-Regular',
     fontSize: 20,
+    lineHeight: 24,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
   },
   metricValOut: {
     fontFamily: 'PlusJakartaSans-Regular',
     fontSize: 20,
+    lineHeight: 24,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#DC2626',
   },
   metricLabelActive: {
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Regular',
     color: '#1F2937',
     flexShrink: 1,
   },
   metricLabelOut: {
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Regular',
     color: '#6B7280',
     flexShrink: 1,
@@ -1166,7 +1197,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#047A36',
     borderRadius: 14,
-    height: 48,
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     marginBottom: 16,
     shadowColor: '#047A36',
     shadowOffset: { width: 0, height: 3 },
@@ -1177,6 +1210,9 @@ const styles = StyleSheet.create({
   addProduceBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14.5,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
     letterSpacing: -0.1,
   },
@@ -1197,6 +1233,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   categoryPillActive: {
     backgroundColor: '#047A36',
@@ -1210,6 +1247,9 @@ const styles = StyleSheet.create({
   categoryPillText: {
     fontFamily: 'PlusJakartaSans-Regular',
     fontSize: 13.5,
+    lineHeight: 17,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#334155',
   },
   categoryPillTextActive: {
@@ -1305,12 +1345,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#86EFAC',
     paddingHorizontal: 8,
-    paddingVertical: 3.5,
+    paddingVertical: 4,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',
     marginTop: 1,
+    flexShrink: 0,
   },
   totalStockBadgeOut: {
     backgroundColor: '#FEF2F2',
@@ -1319,6 +1360,9 @@ const styles = StyleSheet.create({
   totalStockBadgeText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#15803D',
     letterSpacing: -0.1,
   },
@@ -1400,6 +1444,9 @@ const styles = StyleSheet.create({
   stepperNum: {
     fontFamily: 'PlusJakartaSans-Regular',
     fontSize: 18,
+    lineHeight: 21,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
   },
   stepperNumOut: {
@@ -1407,6 +1454,9 @@ const styles = StyleSheet.create({
   },
   stepperUnitLabel: {
     fontSize: 8.5,
+    lineHeight: 11,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Regular',
     color: '#64748B',
     textTransform: 'uppercase',
@@ -1420,13 +1470,16 @@ const styles = StyleSheet.create({
   quickChipBtn: {
     flex: 1,
     backgroundColor: '#F1F5F9',
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickChipText: {
     fontSize: 10.5,
+    lineHeight: 13,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Regular',
     color: '#334155',
   },
@@ -1435,13 +1488,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#A7F3D0',
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickChipHighlightText: {
     fontSize: 10.5,
+    lineHeight: 13,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#047A36',
   },
@@ -1513,6 +1569,9 @@ const styles = StyleSheet.create({
   toastText: {
     color: '#FFFFFF',
     fontSize: 13,
+    lineHeight: 17,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     flex: 1,
   },
@@ -1599,18 +1658,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#A7F3D0',
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 8,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   modalLiveBadgeLabel: {
     fontSize: 8.5,
+    lineHeight: 11,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-SemiBold',
     color: '#047A36',
   },
   modalLiveBadgeVal: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
     marginTop: 1,
   },
@@ -1636,10 +1703,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   modalDeductChipText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#DC2626',
   },
   modalAddChip: {
@@ -1650,10 +1722,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   modalAddChipText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#334155',
   },
   modalAddChipHighlight: {
@@ -1692,6 +1769,9 @@ const styles = StyleSheet.create({
   modalDeductActionText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#DC2626',
   },
   modalAddActionBtn: {
@@ -1705,6 +1785,9 @@ const styles = StyleSheet.create({
   modalAddActionText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
   },
   modalDeleteBtn: {
@@ -1733,6 +1816,9 @@ const styles = StyleSheet.create({
   modalDoneBtnText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
 });

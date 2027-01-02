@@ -1456,6 +1456,9 @@ const styles = StyleSheet.create({
   notifPermText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
     flexShrink: 1,
   },
@@ -1551,6 +1554,9 @@ const styles = StyleSheet.create({
   statusHeadingText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     letterSpacing: 0.4,
   },
   bigSwitchTrack: {
@@ -1574,12 +1580,14 @@ const styles = StyleSheet.create({
   breakBtnPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
+    flexShrink: 0,
   },
   breakBtnPillActive: {
     backgroundColor: '#FEF3C7',
@@ -1588,6 +1596,9 @@ const styles = StyleSheet.create({
   breakBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#1E293B',
   },
   breakBtnTextActive: {
@@ -1627,12 +1638,18 @@ const styles = StyleSheet.create({
   singleLineLabel: {
     fontFamily: 'PlusJakartaSans-Regular',
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#334155',
     marginRight: 4,
   },
   singleLineVal: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14.5,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
   },
   contextMetricDivider: {
@@ -1676,6 +1693,9 @@ const styles = StyleSheet.create({
   tabLabel: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#475569',
   },
   tabLabelActive: {
@@ -1685,9 +1705,12 @@ const styles = StyleSheet.create({
   tabCountBadge: {
     backgroundColor: '#E2E8F0',
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 2.5,
     borderRadius: 8,
     marginLeft: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   tabCountBadgeActive: {
     backgroundColor: '#ECFDF5',
@@ -1695,6 +1718,9 @@ const styles = StyleSheet.create({
   tabCountText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 11.5,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#1E293B',
   },
   tabCountTextActive: {
@@ -1776,13 +1802,19 @@ const styles = StyleSheet.create({
   },
   statusTag: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   statusTagText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 11,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   itemsSummaryRow: {
     flexDirection: 'row',
@@ -1813,29 +1845,39 @@ const styles = StyleSheet.create({
   orderTimeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#BBF7D0',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 8,
+    flexShrink: 0,
   },
   orderTimeBadgeText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 11.5,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
   },
   driverMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#F1F5F9',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 8,
+    flexShrink: 0,
   },
   slotText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#334155',
   },
   payoutBox: {
@@ -1895,12 +1937,18 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 3.5,
     borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   itemWeightText: {
     fontFamily: 'PlusJakartaSans-Regular',
     fontSize: 14.5,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#334155',
   },
 
@@ -1924,6 +1972,9 @@ const styles = StyleSheet.create({
   missingItemBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#DC2626',
   },
   primaryPackBtn: {
@@ -1956,6 +2007,9 @@ const styles = StyleSheet.create({
   primaryPackBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14.5,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
     letterSpacing: -0.1,
   },
@@ -1989,13 +2043,18 @@ const styles = StyleSheet.create({
   riderPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#DCFCE7',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
+    flexShrink: 0,
   },
   riderPillText: {
     fontSize: 10.5,
+    lineHeight: 13,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-SemiBold',
     color: '#047A36',
   },
@@ -2016,11 +2075,17 @@ const styles = StyleSheet.create({
   },
   deliveredText: {
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-SemiBold',
     color: '#334155',
   },
   settledText: {
     fontSize: 11,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-SemiBold',
     color: '#047A36',
   },
@@ -2041,6 +2106,9 @@ const styles = StyleSheet.create({
   quickStockLinkText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
   },
 
@@ -2136,15 +2204,22 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   breakOptionMins: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 16,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
     marginBottom: 2,
   },
   breakOptionDesc: {
     fontSize: 10.5,
+    lineHeight: 13,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#64748B',
   },
@@ -2160,6 +2235,9 @@ const styles = StyleSheet.create({
   resumeStoreBtnText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 14.5,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
   pickupOtpBox: {
@@ -2189,6 +2267,9 @@ const styles = StyleSheet.create({
   pickupOtpCode: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 20,
+    lineHeight: 24,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     letterSpacing: 3,
     color: '#064E3B',
   },

@@ -761,6 +761,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   categoryPillActive: {
     backgroundColor: '#047A36',
@@ -774,6 +775,9 @@ const styles = StyleSheet.create({
   categoryPillText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#334155',
   },
   categoryPillTextActive: {
@@ -842,10 +846,12 @@ const styles = StyleSheet.create({
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#047A36',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 12,
+    flexShrink: 0,
   },
   addBtnDone: {
     backgroundColor: '#E8F5EC',
@@ -854,6 +860,9 @@ const styles = StyleSheet.create({
   },
   addBtnText: {
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#FFFFFF',
   },
@@ -953,6 +962,9 @@ const styles = StyleSheet.create({
   rupeePrefix: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 18,
+    lineHeight: 22,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
     marginRight: 6,
   },
@@ -1003,6 +1015,9 @@ const styles = StyleSheet.create({
   stockUnitText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
   },
   quickPresetRow: {
@@ -1028,6 +1043,9 @@ const styles = StyleSheet.create({
   presetChipText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#475569',
   },
   presetChipTextActive: {
@@ -1050,6 +1068,9 @@ const styles = StyleSheet.create({
   confirmBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 16,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
 });

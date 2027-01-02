@@ -539,9 +539,16 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
 
       const savedId = res?.item?.id || tempId;
       if (res?.item?.id) {
-        useVendorStockStore.getState().setItems((prev) =>
-          prev.map((it) => (it.id === tempId ? { ...it, ...res.item!, id: res.item!.id } : it))
-        );
+        const realId = res.item.id;
+        useVendorStockStore.getState().setItems((prev) => {
+          const alreadyHasReal = prev.some((it) => it.id === realId);
+          if (alreadyHasReal) {
+            return prev
+              .filter((it) => it.id !== tempId)
+              .map((it) => (it.id === realId ? { ...it, ...res.item!, id: realId } : it));
+          }
+          return prev.map((it) => (it.id === tempId ? { ...it, ...res.item!, id: realId } : it));
+        });
       }
 
       const qtyLabel = formatStockQuantityLabel(finalKg, finalGrams, draft.unit);
@@ -1677,11 +1684,15 @@ const styles = StyleSheet.create({
   rechargeCtaText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
   undoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#FEE2E2',
     borderWidth: 1,
     borderColor: '#FECACA',
@@ -1689,10 +1700,14 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 8,
     marginLeft: 8,
+    flexShrink: 0,
   },
   undoBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 11.5,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#DC2626',
   },
   progressBarBg: {
@@ -1721,6 +1736,9 @@ const styles = StyleSheet.create({
   confirmTitle: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#92400E',
   },
   confirmPrompt: {
@@ -1747,6 +1765,9 @@ const styles = StyleSheet.create({
   cancelConfirmBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#DC2626',
   },
   acceptConfirmBtn: {
@@ -1760,6 +1781,9 @@ const styles = StyleSheet.create({
   acceptConfirmBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
   optionsList: {
@@ -1777,6 +1801,9 @@ const styles = StyleSheet.create({
   },
   optionBtnText: {
     fontSize: 13,
+    lineHeight: 17,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#166534',
   },
@@ -1790,6 +1817,9 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#64748B',
   },
@@ -1814,10 +1844,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   chipText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#334155',
   },
   bottomActionRow: {
@@ -1838,6 +1874,9 @@ const styles = StyleSheet.create({
   speakAgainBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
   },
   doneDismissBtn: {
@@ -1851,6 +1890,9 @@ const styles = StyleSheet.create({
   doneDismissBtnText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
   newItemCard: {
@@ -1924,6 +1966,9 @@ const styles = StyleSheet.create({
   newItemStockText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#166534',
   },
   priceQuickRow: {
@@ -1944,11 +1989,14 @@ const styles = StyleSheet.create({
   },
   priceQuickChip: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   priceQuickChipActive: {
     backgroundColor: '#047A36',
@@ -1957,6 +2005,9 @@ const styles = StyleSheet.create({
   priceQuickChipText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12.5,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
   },
   priceQuickChipTextActive: {
@@ -1981,12 +2032,17 @@ const styles = StyleSheet.create({
   inlineRupeePrefix: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 15,
+    lineHeight: 19,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
     marginRight: 3,
   },
   inlinePriceInput: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#0F172A',
     minWidth: 36,
     paddingVertical: 0,
@@ -1994,6 +2050,9 @@ const styles = StyleSheet.create({
   inlineUnitSuffix: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 11.5,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#64748B',
     marginLeft: 2,
   },
@@ -2008,6 +2067,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   voiceUnitChipActive: {
     backgroundColor: '#DCFCE7',
@@ -2016,6 +2078,9 @@ const styles = StyleSheet.create({
   voiceUnitChipText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 11.5,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#475569',
   },
   voiceUnitChipTextActive: {
