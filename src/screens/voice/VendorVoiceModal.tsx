@@ -12,6 +12,9 @@ import {
   StatusBar,
   PermissionsAndroid,
   DeviceEventEmitter,
+  TextInput,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,8 +26,14 @@ import {
 import {
   parseVendorVoiceCommand,
   ParsedVendorCommand,
+  NewItemVoiceDraft,
   formatStockQuantityLabel,
+  extractFollowUpPriceRupees,
+  isUnitBasedItem,
 } from '../../services/vendorVoiceCommandParser';
+import { buildSuggestedPriceChips } from '../../data/produceCatalog';
+import { useKeyboardHeight } from '../../components/KeyboardAwareScrollView';
+import { VendorStockItem } from '../../api-client/types';
 import {
   isSpeechRecognitionSupported,
   requestSpeechPermissions,
@@ -52,6 +61,23 @@ interface PendingConfirmation {
   onCancel: () => void;
 }
 
+interface PendingNewItemState {
+  nameEn: string;
+  nameHi: string;
+  category: NewItemVoiceDraft['category'];
+  unit: string;
+  photoUrl?: string;
+  stockKg: number;
+  stockGrams: number;
+  priceText: string;
+  suggestedPriceRupees: number;
+  isCustomName?: boolean;
+  priceError?: string | null;
+  parsedCommand: ParsedVendorCommand;
+}
+
+const VOICE_UNIT_OPTIONS = ['1 kg', '500 g', '250 g', '100 g', '1 pc', '1 dozen', '500 ml', '1 L'];
+
 const QUICK_COMMANDS = [
   { label: '+ 20 kg Potato', text: '20 kilo Aloo add karo' },
   { label: '- 5 kg Onion', text: '5 kilo Pyaaz kam karo' },
@@ -73,13 +99,19 @@ function generateVoiceSealQr(partId: string): string {
 
 export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRecharge }) => {
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
   const [hasResult, setHasResult] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [lastExecutedCommand, setLastExecutedCommand] = useState<ParsedVendorCommand | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
+  const [pendingNewItem, setPendingNewItem] = useState<PendingNewItemState | null>(null);
+  const [isSavingNewItem, setIsSavingNewItem] = useState(false);
   const [undoState, setUndoState] = useState<(() => void) | null>(null);
   const [undoTimerSeconds, setUndoTimerSeconds] = useState(5);
   const [requiresRecharge, setRequiresRecharge] = useState(false);
+
+  const pendingNewItemRef = useRef<PendingNewItemState | null>(null);
+  pendingNewItemRef.current = pendingNewItem;
 
   const selectedLanguage = useVendorAuthStore((s) => s.selectedLanguage || 'hi');
   const isStoreOpen = useVendorAuthStore((s) => s.isStoreOpen);
@@ -204,6 +236,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
             const prevKg = prevItem?.stockKg ?? 0;
             const prevGrams = prevItem?.stockGrams ?? 0;
             const prevInStock = prevItem?.isInStock ?? true;
+            const prevPriceRupees = prevItem ? Math.round((prevItem.pricePaise || 0) / 100) : undefined;
 
             const res = stockStore.updateStockDelta(targetId, parsed.deltaKg, parsed.deltaGrams);
             if (res) {
@@ -211,10 +244,22 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
               const nextG = res.item.stockGrams ?? 0;
               const qtyLabel = formatStockQuantityLabel(nextKg, nextG, res.item.unit);
 
+              const hasCompoundPrice =
+                parsed.action === 'ADD_STOCK' &&
+                typeof parsed.newPriceRupees === 'number' &&
+                parsed.newPriceRupees > 0;
+              if (hasCompoundPrice && parsed.newPriceRupees) {
+                stockStore.updateItemPrice(targetId, parsed.newPriceRupees);
+              }
+
               setLastExecutedCommand({
                 ...parsed,
-                userFeedbackHi: `${res.item.nameEn} अब ${qtyLabel} है।`,
-                userFeedbackEn: `${res.item.nameEn} stock is now ${qtyLabel}.`,
+                userFeedbackHi: hasCompoundPrice
+                  ? `${res.item.nameEn} अब ${qtyLabel} और रेट ₹${parsed.newPriceRupees} है।`
+                  : `${res.item.nameEn} अब ${qtyLabel} है।`,
+                userFeedbackEn: hasCompoundPrice
+                  ? `${res.item.nameEn} updated to ${qtyLabel} at ₹${parsed.newPriceRupees}.`
+                  : `${res.item.nameEn} stock is now ${qtyLabel}.`,
               });
 
               dusmintApi
@@ -222,6 +267,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
                   stockKg: nextKg,
                   stockGrams: nextG,
                   inStock: res.item.isInStock,
+                  ...(hasCompoundPrice && parsed.newPriceRupees ? { price: parsed.newPriceRupees } : {}),
                 })
                 .catch(() => {});
 
@@ -237,12 +283,16 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
                   if (prevInStock !== (prevKg * 1000 + prevGrams > 0)) {
                     stockStore.toggleStockStatus(targetId, prevInStock);
                   }
+                  if (hasCompoundPrice && prevPriceRupees && prevPriceRupees > 0) {
+                    stockStore.updateItemPrice(targetId, prevPriceRupees);
+                  }
                 }
                 dusmintApi
                   .updateVendorStock(targetId, {
                     stockKg: prevKg,
                     stockGrams: prevGrams,
                     inStock: prevInStock,
+                    ...(hasCompoundPrice && prevPriceRupees ? { price: prevPriceRupees } : {}),
                   })
                   .catch(() => {});
               };
@@ -397,9 +447,189 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
     ]
   );
 
+  // Confirm & persist a brand-new unlisted item triggered via voice
+  const handleConfirmNewItem = useCallback(async () => {
+    const draft = pendingNewItemRef.current;
+    if (!draft || isSavingNewItem) return;
+
+    const cleanName = draft.nameEn.trim();
+    if (!cleanName) {
+      setPendingNewItem((prev) =>
+        prev ? { ...prev, priceError: 'Please enter an item name.' } : null
+      );
+      return;
+    }
+
+    const parsedPrice = Number(draft.priceText);
+    if (!draft.priceText.trim() || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setPendingNewItem((prev) =>
+        prev
+          ? {
+              ...prev,
+              priceError:
+                selectedLanguage === 'en'
+                  ? 'Tap a rate above or enter selling price (₹).'
+                  : 'ऊपर से रेट चुनें या बिक्री रेट (₹) लिखें।',
+            }
+          : null
+      );
+      return;
+    }
+
+    setIsSavingNewItem(true);
+    try {
+      Vibration.vibrate(25);
+    } catch {}
+
+    const authState = useVendorAuthStore.getState();
+    let vendorId = authState.activeVendor?.id;
+    if (!vendorId && authState.user?.phone) {
+      const cleanPhone = authState.user.phone.replace(/\D/g, '').slice(-10);
+      const profile = await dusmintApi.getMyVendorProfile(cleanPhone).catch(() => null);
+      if (profile?.id) {
+        vendorId = profile.id;
+        useVendorAuthStore.getState().setActiveVendor(profile);
+      }
+    }
+
+    if (!vendorId) {
+      setIsSavingNewItem(false);
+      setPendingNewItem((prev) =>
+        prev ? { ...prev, priceError: 'Shop profile still loading. Please try again.' } : null
+      );
+      return;
+    }
+
+    const pricePaise = Math.round(parsedPrice * 100);
+    const isCount = isUnitBasedItem(draft.unit);
+    const finalKg = Math.max(0, draft.stockKg);
+    const finalGrams = isCount ? 0 : Math.max(0, draft.stockGrams);
+    const tempId = `voice-item-${Date.now()}`;
+
+    const optimisticItem: VendorStockItem = {
+      id: tempId,
+      nameEn: cleanName,
+      nameHi: draft.nameHi || cleanName,
+      category: draft.category,
+      unit: draft.unit,
+      pricePaise,
+      mrpPaise: Math.round(pricePaise * 1.15),
+      isInStock: finalKg > 0 || finalGrams > 0,
+      photoUrl: draft.photoUrl,
+      stockKg: finalKg,
+      stockGrams: finalGrams,
+    };
+
+    const stockStore = useVendorStockStore.getState();
+    stockStore.addItem(optimisticItem);
+
+    try {
+      const res = await dusmintApi.addVendorStock(vendorId, {
+        nameEn: optimisticItem.nameEn,
+        nameHi: optimisticItem.nameHi,
+        category: optimisticItem.category,
+        unit: optimisticItem.unit,
+        pricePaise: optimisticItem.pricePaise,
+        mrpPaise: optimisticItem.mrpPaise,
+        isInStock: optimisticItem.isInStock,
+        photoUrl: optimisticItem.photoUrl,
+        stockKg: optimisticItem.stockKg,
+        stockGrams: optimisticItem.stockGrams,
+      });
+
+      const savedId = res?.item?.id || tempId;
+      if (res?.item?.id) {
+        useVendorStockStore.getState().setItems((prev) =>
+          prev.map((it) => (it.id === tempId ? { ...it, ...res.item!, id: res.item!.id } : it))
+        );
+      }
+
+      const qtyLabel = formatStockQuantityLabel(finalKg, finalGrams, draft.unit);
+      const doneEn = `Added ${cleanName} (${qtyLabel} · ₹${parsedPrice}/${draft.unit}) to your shop.`;
+      const doneHi = `${draft.nameHi || cleanName} (${qtyLabel} · ₹${parsedPrice}/${draft.unit}) आपकी दुकान में जुड़ गया है।`;
+
+      setPendingNewItem(null);
+      setLastExecutedCommand({
+        ...draft.parsedCommand,
+        matchedStockId: savedId,
+        matchedItemNameEn: cleanName,
+        matchedItemUnit: draft.unit,
+        newPriceRupees: parsedPrice,
+        userFeedbackEn: doneEn,
+        userFeedbackHi: doneHi,
+      });
+      speakLocalized(doneHi, doneEn);
+
+      startUndoCountdown(() => {
+        useVendorStockStore.getState().setItems((prev) =>
+          prev.filter((it) => it.id !== savedId && it.id !== tempId)
+        );
+        if (savedId && !savedId.startsWith('voice-item-')) {
+          dusmintApi.deleteVendorStock(savedId).catch(() => {});
+        }
+      });
+    } catch {
+      useVendorStockStore.getState().setItems((prev) => prev.filter((it) => it.id !== tempId));
+      setPendingNewItem((prev) =>
+        prev
+          ? {
+              ...prev,
+              priceError:
+                selectedLanguage === 'en'
+                  ? 'Could not save item to server. Check connection and try again.'
+                  : 'आइटम सेव नहीं हो सका। इंटरनेट जांचें और फिर कोशिश करें।',
+            }
+          : null
+      );
+    } finally {
+      setIsSavingNewItem(false);
+    }
+  }, [isSavingNewItem, selectedLanguage, speakLocalized, startUndoCountdown]);
+
   // Command handler separating high-impact confirmation from low-impact undo-only
   const executeCommand = useCallback(
     (parsed: ParsedVendorCommand) => {
+      // 0. Unlisted Produce -> Minimal inline Set-Price & Add flow (no navigating away)
+      if (parsed.action === 'CREATE_NEW_ITEM' && parsed.newItemDraft) {
+        const draft = parsed.newItemDraft;
+        setPendingConfirmation(null);
+        setLastExecutedCommand(null);
+        setUndoState(null);
+        setRequiresRecharge(false);
+        if (timerRef.current) clearInterval(timerRef.current);
+
+        setPendingNewItem({
+          nameEn: draft.nameEn,
+          nameHi: draft.nameHi,
+          category: draft.category,
+          unit: draft.unit,
+          photoUrl: draft.photoUrl,
+          stockKg: draft.stockKg,
+          stockGrams: draft.stockGrams,
+          priceText: parsed.newPriceRupees ? String(parsed.newPriceRupees) : '',
+          suggestedPriceRupees: draft.suggestedPriceRupees,
+          isCustomName: draft.isCustomName,
+          priceError: null,
+          parsedCommand: parsed,
+        });
+
+        const qtyLabel = formatStockQuantityLabel(draft.stockKg, draft.stockGrams, draft.unit);
+        if (parsed.newPriceRupees) {
+          speakLocalized(
+            `${draft.nameHi}, ${qtyLabel}, ₹${parsed.newPriceRupees}। जोड़ने के लिए Add दबाएं।`,
+            `${draft.nameEn}, ${qtyLabel} at ₹${parsed.newPriceRupees}. Tap Add to Shop.`
+          );
+        } else {
+          speakLocalized(
+            `${draft.nameHi} अभी आपकी दुकान में नहीं है। ${qtyLabel} जोड़ने के लिए रेट चुनें या बोलें।`,
+            `${draft.nameEn} isn't in your shop yet. Pick or speak a price to add ${qtyLabel}.`
+          );
+        }
+        return;
+      }
+
+      setPendingNewItem(null);
+
       // 1. High-Impact Actions Require Explicit Confirmation
       if (parsed.isHighImpact) {
         if (parsed.action === 'STORE_TOGGLE' && parsed.targetStoreOpen === false) {
@@ -667,6 +897,24 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
         stopGoogleSpeech();
       } catch {}
 
+      // Hands-free follow-up: if we're waiting for a new item's price and the vendor simply spoke
+      // a price ("30", "30 rupaye", "tees rupaye kilo"), fill it directly into the pending card!
+      if (pendingNewItemRef.current) {
+        const followUpPrice = extractFollowUpPriceRupees(clean);
+        if (followUpPrice) {
+          const item = pendingNewItemRef.current;
+          setPendingNewItem((prev) =>
+            prev ? { ...prev, priceText: String(followUpPrice), priceError: null } : null
+          );
+          setHasResult(true);
+          speakLocalized(
+            `${item.nameHi} का रेट ₹${followUpPrice} सेट किया गया। जोड़ने के लिए Add दबाएं।`,
+            `Price ₹${followUpPrice} set for ${item.nameEn}. Tap Add to Shop.`
+          );
+          return;
+        }
+      }
+
       await ensureVendorStockLoaded();
 
       const parsed = parseVendorVoiceCommand(clean);
@@ -684,7 +932,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
         })
         .catch(() => {});
     },
-    [ensureVendorStockLoaded, executeCommand]
+    [ensureVendorStockLoaded, executeCommand, speakLocalized]
   );
 
   // Undo execution handler
@@ -757,14 +1005,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
       }
     }
 
-    const langCode =
-      selectedLanguage === 'en'
-        ? 'en-IN'
-        : selectedLanguage === 'mr'
-        ? 'mr-IN'
-        : selectedLanguage === 'gu'
-        ? 'gu-IN'
-        : 'hi-IN';
+    const langCode = selectedLanguage === 'en' ? 'en-IN' : 'hi-IN';
     const speechPrompt =
       selectedLanguage === 'en'
         ? 'Try: "Add 20 kg potato" or "Potato price 40"...'
@@ -820,6 +1061,8 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
       setTranscript('');
       setLastExecutedCommand(null);
       setPendingConfirmation(null);
+      setPendingNewItem(null);
+      setIsSavingNewItem(false);
       setUndoState(null);
       setRequiresRecharge(false);
       setHasResult(false);
@@ -845,6 +1088,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
 
   const handleChipCommand = (phrase: string) => {
     setPendingConfirmation(null);
+    setPendingNewItem(null);
     setUndoState(null);
     setRequiresRecharge(false);
     if (timerRef.current) clearInterval(timerRef.current);
@@ -853,6 +1097,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
 
   const handleSpeakAgain = () => {
     setPendingConfirmation(null);
+    // Keep pendingNewItem active when waiting for price so vendor can simply speak "30 rupaye"!
     setUndoState(null);
     setRequiresRecharge(false);
     if (timerRef.current) clearInterval(timerRef.current);
@@ -864,11 +1109,19 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
     return null;
   }
 
-  const isWarningCard = Boolean(lastExecutedCommand?.action === 'UNKNOWN' || requiresRecharge);
+  const isWarningCard = Boolean(
+    lastExecutedCommand?.action === 'UNKNOWN' ||
+      lastExecutedCommand?.action === 'ITEM_NOT_IN_STOCK' ||
+      requiresRecharge
+  );
   const displayFeedback =
     selectedLanguage === 'en'
       ? lastExecutedCommand?.userFeedbackEn || lastExecutedCommand?.userFeedbackHi
       : lastExecutedCommand?.userFeedbackHi || lastExecutedCommand?.userFeedbackEn;
+
+  const suggestedPriceChips = pendingNewItem
+    ? buildSuggestedPriceChips(pendingNewItem.suggestedPriceRupees)
+    : [];
 
   return (
     <Modal visible={visible && hasResult} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -880,7 +1133,10 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
           style={[
             styles.resultDrawerSheet,
             {
-              paddingBottom: Math.max(insets.bottom, 20) + 12,
+              paddingBottom:
+                keyboardHeight > 0
+                  ? keyboardHeight + 12
+                  : Math.max(insets.bottom, 20) + 12,
               transform: [{ translateY: sheetSlideAnim }],
             },
           ]}
@@ -906,6 +1162,7 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
           <ScrollView
             showsVerticalScrollIndicator={false}
             bounces={false}
+            keyboardShouldPersistTaps="handled"
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ paddingBottom: 4 }}
           >
@@ -918,13 +1175,229 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
               </View>
             </View>
 
-            {/* 2. What's been done / confirmation / error */}
+            {/* 2. What's been done / new unlisted item / confirmation / error */}
             <View style={styles.doneSection}>
               <Text style={styles.sectionHeaderLabel}>
-                {isWarningCard ? 'ATTENTION' : pendingConfirmation ? 'CONFIRM ACTION' : 'ACTION TAKEN'}
+                {pendingNewItem
+                  ? pendingNewItem.priceText
+                    ? 'ADD NEW ITEM TO SHOP'
+                    : 'SET PRICE TO ADD ITEM'
+                  : isWarningCard
+                  ? 'ATTENTION'
+                  : pendingConfirmation
+                  ? 'CONFIRM ACTION'
+                  : 'ACTION TAKEN'}
               </Text>
 
-              {lastExecutedCommand && !pendingConfirmation ? (
+              {pendingNewItem ? (
+                <View style={styles.newItemCard}>
+                  {/* Item Snapshot + Inline Stock Stepper */}
+                  <View style={styles.newItemHeaderRow}>
+                    {pendingNewItem.photoUrl ? (
+                      <Image
+                        source={{ uri: pendingNewItem.photoUrl }}
+                        style={styles.newItemThumb}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View style={styles.newItemThumbPlaceholder}>
+                        <Ionicons name="basket-outline" size={20} color="#047A36" />
+                      </View>
+                    )}
+
+                    <View style={{ flex: 1, marginLeft: 10 }}>
+                      {pendingNewItem.isCustomName ? (
+                        <TextInput
+                          style={styles.newItemNameInput}
+                          value={pendingNewItem.nameEn}
+                          onChangeText={(txt) =>
+                            setPendingNewItem((prev) =>
+                              prev ? { ...prev, nameEn: txt, nameHi: txt, priceError: null } : null
+                            )
+                          }
+                          placeholder="Item name"
+                          placeholderTextColor="#94A3B8"
+                        />
+                      ) : (
+                        <Text style={styles.newItemName} numberOfLines={1}>
+                          {pendingNewItem.nameEn}
+                          {pendingNewItem.nameHi && pendingNewItem.nameHi !== pendingNewItem.nameEn
+                            ? ` (${pendingNewItem.nameHi})`
+                            : ''}
+                        </Text>
+                      )}
+                      <Text style={styles.newItemSub}>
+                        {pendingNewItem.category} • Not in shop yet
+                      </Text>
+                    </View>
+
+                    {/* Compact Stock Stepper Pill */}
+                    <View style={styles.newItemStockPill}>
+                      <TouchableOpacity
+                        style={styles.newItemStepBtn}
+                        onPress={() =>
+                          setPendingNewItem((prev) =>
+                            prev ? { ...prev, stockKg: Math.max(1, prev.stockKg - 1) } : null
+                          )
+                        }
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 4 }}
+                      >
+                        <Ionicons name="remove" size={13} color="#047A36" />
+                      </TouchableOpacity>
+                      <Text style={styles.newItemStockText}>
+                        {formatStockQuantityLabel(
+                          pendingNewItem.stockKg,
+                          pendingNewItem.stockGrams,
+                          pendingNewItem.unit
+                        )}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.newItemStepBtn}
+                        onPress={() =>
+                          setPendingNewItem((prev) =>
+                            prev ? { ...prev, stockKg: prev.stockKg + 1 } : null
+                          )
+                        }
+                        hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
+                      >
+                        <Ionicons name="add" size={13} color="#047A36" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* 1-Tap Suggested Market Price Chips */}
+                  <View style={styles.priceQuickRow}>
+                    <Text style={styles.miniFieldLabel}>
+                      {selectedLanguage === 'en' ? 'Quick Rate:' : 'रेट चुनें:'}
+                    </Text>
+                    <View style={styles.priceChipsWrap}>
+                      {suggestedPriceChips.map((amt) => {
+                        const isSelected = pendingNewItem.priceText === String(amt);
+                        return (
+                          <TouchableOpacity
+                            key={amt}
+                            style={[
+                              styles.priceQuickChip,
+                              isSelected && styles.priceQuickChipActive,
+                            ]}
+                            onPress={() => {
+                              try {
+                                Vibration.vibrate(15);
+                              } catch {}
+                              setPendingNewItem((prev) =>
+                                prev ? { ...prev, priceText: String(amt), priceError: null } : null
+                              );
+                            }}
+                            activeOpacity={0.75}
+                          >
+                            <Text
+                              style={[
+                                styles.priceQuickChipText,
+                                isSelected && styles.priceQuickChipTextActive,
+                              ]}
+                            >
+                              ₹{amt}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {/* Compact Numeric Price Input + Unit Selector */}
+                  <View style={styles.priceAndUnitRow}>
+                    <View style={styles.inlinePriceInputBox}>
+                      <Text style={styles.inlineRupeePrefix}>₹</Text>
+                      <TextInput
+                        style={styles.inlinePriceInput}
+                        value={pendingNewItem.priceText}
+                        onChangeText={(txt) =>
+                          setPendingNewItem((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  priceText: txt.replace(/[^0-9.]/g, ''),
+                                  priceError: null,
+                                }
+                              : null
+                          )
+                        }
+                        placeholder={String(pendingNewItem.suggestedPriceRupees)}
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                        maxLength={5}
+                      />
+                      <Text style={styles.inlineUnitSuffix}>/{pendingNewItem.unit}</Text>
+                    </View>
+
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      keyboardShouldPersistTaps="handled"
+                      contentContainerStyle={styles.unitChipsScroll}
+                    >
+                      {VOICE_UNIT_OPTIONS.map((u) => {
+                        const active = pendingNewItem.unit === u;
+                        return (
+                          <TouchableOpacity
+                            key={u}
+                            style={[styles.voiceUnitChip, active && styles.voiceUnitChipActive]}
+                            onPress={() =>
+                              setPendingNewItem((prev) => (prev ? { ...prev, unit: u } : null))
+                            }
+                            activeOpacity={0.75}
+                          >
+                            <Text
+                              style={[
+                                styles.voiceUnitChipText,
+                                active && styles.voiceUnitChipTextActive,
+                              ]}
+                            >
+                              {u}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+
+                  {pendingNewItem.priceError ? (
+                    <Text style={styles.newItemErrorText}>{pendingNewItem.priceError}</Text>
+                  ) : null}
+
+                  {/* Minimal 1-Tap Confirm / Cancel Row */}
+                  <View style={styles.confirmActionRow}>
+                    <TouchableOpacity
+                      style={styles.cancelConfirmBtn}
+                      onPress={() => {
+                        setPendingNewItem(null);
+                        setLastExecutedCommand({
+                          ...pendingNewItem.parsedCommand,
+                          action: 'UNKNOWN',
+                          userFeedbackEn: 'Cancelled adding new item.',
+                          userFeedbackHi: 'नया आइटम जोड़ना रद्द कर दिया गया।',
+                        });
+                      }}
+                      disabled={isSavingNewItem}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.cancelConfirmBtnText}>✕ Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.acceptConfirmBtn, isSavingNewItem && { opacity: 0.7 }]}
+                      onPress={handleConfirmNewItem}
+                      disabled={isSavingNewItem}
+                      activeOpacity={0.85}
+                    >
+                      {isSavingNewItem ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.acceptConfirmBtnText}>✓ Add to Shop</Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : lastExecutedCommand && !pendingConfirmation ? (
                 <View style={[styles.actionDoneCard, isWarningCard && styles.actionWarningCard]}>
                   <View style={styles.doneHeaderRow}>
                     <Ionicons
@@ -1030,22 +1503,24 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
               ) : null}
             </View>
 
-            {/* 3. Quick Commands */}
-            <View style={styles.chipsSectionResult}>
-              <Text style={styles.chipsSectionLabel}>QUICK COMMANDS</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-                {QUICK_COMMANDS.map((chip, idx) => (
-                  <TouchableOpacity
-                    key={idx}
-                    style={styles.chipItem}
-                    onPress={() => handleChipCommand(chip.text)}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={styles.chipText}>{chip.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
+            {/* 3. Quick Commands (hidden while inline new-item price card is active to keep sheet compact) */}
+            {!pendingNewItem && (
+              <View style={styles.chipsSectionResult}>
+                <Text style={styles.chipsSectionLabel}>QUICK COMMANDS</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+                  {QUICK_COMMANDS.map((chip, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      style={styles.chipItem}
+                      onPress={() => handleChipCommand(chip.text)}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={styles.chipText}>{chip.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
           </ScrollView>
 
           {/* 4. Action Buttons */}
@@ -1056,7 +1531,9 @@ export const VendorVoiceModal: React.FC<Props> = ({ visible, onClose, onOpenRech
               activeOpacity={0.85}
             >
               <Ionicons name="mic" size={18} color="#047A36" style={{ marginRight: 6 }} />
-              <Text style={styles.speakAgainBtnText}>Speak Again</Text>
+              <Text style={styles.speakAgainBtnText}>
+                {pendingNewItem && !pendingNewItem.priceText ? 'Speak Price' : 'Speak Again'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1369,5 +1846,180 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
     color: '#FFFFFF',
+  },
+  newItemCard: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#BBF7D0',
+    borderRadius: 16,
+    padding: 12,
+    gap: 10,
+  },
+  newItemHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  newItemThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: '#E2E8F0',
+  },
+  newItemThumbPlaceholder: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newItemName: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 14.5,
+    color: '#0F172A',
+  },
+  newItemNameInput: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 14,
+    color: '#0F172A',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  newItemSub: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  newItemStockPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    gap: 6,
+    marginLeft: 8,
+  },
+  newItemStepBtn: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newItemStockText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 12,
+    color: '#166534',
+  },
+  priceQuickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  miniFieldLabel: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#475569',
+  },
+  priceChipsWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  priceQuickChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  priceQuickChipActive: {
+    backgroundColor: '#047A36',
+    borderColor: '#047A36',
+  },
+  priceQuickChipText: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 12.5,
+    color: '#0F172A',
+  },
+  priceQuickChipTextActive: {
+    color: '#FFFFFF',
+  },
+  priceAndUnitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  inlinePriceInputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 40,
+    minWidth: 112,
+  },
+  inlineRupeePrefix: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 15,
+    color: '#0F172A',
+    marginRight: 3,
+  },
+  inlinePriceInput: {
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontSize: 15,
+    color: '#0F172A',
+    minWidth: 36,
+    paddingVertical: 0,
+  },
+  inlineUnitSuffix: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 11.5,
+    color: '#64748B',
+    marginLeft: 2,
+  },
+  unitChipsScroll: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  voiceUnitChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  voiceUnitChipActive: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#047A36',
+  },
+  voiceUnitChipText: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 11.5,
+    color: '#475569',
+  },
+  voiceUnitChipTextActive: {
+    color: '#047A36',
+    fontFamily: 'PlusJakartaSans-SemiBold',
+  },
+  newItemErrorText: {
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 12,
+    color: '#DC2626',
+    marginTop: -4,
   },
 });

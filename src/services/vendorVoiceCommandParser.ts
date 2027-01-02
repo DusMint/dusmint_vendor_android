@@ -1,59 +1,26 @@
 import { useVendorStockStore } from '../state/useVendorStockStore';
+import {
+  PRODUCE_CATALOG,
+  CatalogProduceEntry,
+  CatalogCategory,
+} from '../data/produceCatalog';
 
 /**
- * Universal Pan-India Produce & Daily Essentials Synonyms
- * Covers English, Hinglish, Hindi (Devanagari), Marathi, Gujarati & Bhojpuri terms.
+ * English + Hindi/Hinglish Produce & Daily Essentials Synonyms
+ * Generated from the canonical Produce Catalog so stock matching and new-item
+ * creation share one single source of truth.
  */
-export const MULTILINGUAL_SYNONYMS: Record<string, string[]> = {
-  tomato: ['tamatar', 'desi tomato', 'tameta', 'tamate', 'tomato', 'tamator', 'tmatar', 'टमाटर', 'टोमॅटो', 'ટમેટા'],
-  potato: ['aalu', 'aloo', 'batata', 'potato', 'alu', 'aaloo', 'jyoti', 'आलू', 'बटाटा', 'બટાટા'],
-  onion: ['pyaaz', 'pyaz', 'kanda', 'dungli', 'onion', 'piaz', 'kando', 'प्याज', 'प्याज़', 'कांदा', 'ડુંગળી'],
-  okra: ['okra', 'bhindi', 'bhendi', 'lady finger', 'ladyfinger', 'भिंडी', 'भेंडी'],
-  cauliflower: ['cauliflower', 'gobhi', 'gobi', 'phool gobhi', 'गोभी', 'फूलगोभी', 'फूल गोभी'],
-  cabbage: ['cabbage', 'patta gobhi', 'band gobhi', 'पत्तागोभी', 'पत्ता गोभी', 'बंद गोभी'],
-  brinjal: ['brinjal', 'eggplant', 'baingan', 'began', 'बैंगन'],
-  peas: ['peas', 'matar', 'mattar', 'green peas', 'मटर'],
-  carrot: ['carrot', 'gajar', 'gaajar', 'गाजर'],
-  capsicum: ['capsicum', 'bell pepper', 'shimla mirch', 'शिमला मिर्च'],
-  cucumber: ['cucumber', 'kheera', 'khira', 'kakdi', 'खीरा', 'ककड़ी'],
-  pumpkin: ['pumpkin', 'kaddu', 'kadoo', 'कद्दू'],
-  radish: ['radish', 'mooli', 'muli', 'मूली'],
-  spinach: ['spinach', 'palak', 'saag', 'पालक'],
-  ginger: ['ginger', 'adrak', 'adarak', 'अदरक'],
-  garlic: ['garlic', 'lahsun', 'lehsun', 'lasan', 'लहसुन'],
-  coriander: ['coriander', 'dhaniya', 'dhania', 'kothimbir', 'kothmir', 'धनिया'],
-  chilli: ['chilli', 'chili', 'mirchi', 'hari mirch', 'mirch', 'मिर्च', 'मिर्ची', 'हरी मिर्च'],
-  lemon: ['lemon', 'nimbu', 'neembu', 'limbu', 'नींबू'],
-  apple: ['apple', 'seb', 'shev', 'sev', 'royal apple', 'shimla apple', 'सेब'],
-  banana: ['banana', 'kela', 'kelewale', 'robusta', 'केला', 'केळी'],
-  mango: ['mango', 'aam', 'alphonso', 'आम'],
-  orange: ['orange', 'santra', 'mosambi', 'nagpur santra', 'संतरा', 'मौसंबी', 'મોસંબી'],
-  grapes: ['grapes', 'grape', 'angoor', 'angur', 'अंगूर'],
-  pomegranate: ['pomegranate', 'anaar', 'anar', 'अनार'],
-  watermelon: ['watermelon', 'tarbooz', 'tarbuj', 'तरबूज'],
-  papaya: ['papaya', 'papita', 'papeeta', 'पपीता'],
-  coconut: ['coconut', 'nariyal', 'narial', 'नारियल'],
-  milk: ['milk', 'doodh', 'dudh', 'pouch', 'taaza', 'cream milk', 'दूध', 'દૂધ'],
-  paneer: ['paneer', 'panir', 'cottage cheese', 'malai paneer', 'पनीर', 'પનીર'],
-  curd: ['curd', 'dahi', 'yogurt', 'दही'],
-  butter: ['butter', 'makkhan', 'makhan', 'maska', 'मक्खन'],
-  ghee: ['ghee', 'desi ghee', 'घी'],
-  cheese: ['cheese', 'cheez', 'चीज', 'चीज़'],
-  egg: ['egg', 'eggs', 'anda', 'ande', 'white eggs', 'अंडा', 'अंडे'],
-  chicken: ['chicken', 'murgi', 'murga', 'curry cut', 'boneless', 'चिकन'],
-  mutton: ['mutton', 'gosht', 'bakra', 'मटन'],
-  fish: ['fish', 'machli', 'machhli', 'rohu', 'मछली'],
-  atta: ['atta', 'aata', 'flour', 'wheat flour', 'आटा'],
-  rice: ['rice', 'chawal', 'chaaval', 'basmati', 'चावल'],
-  dal: ['dal', 'daal', 'lentil', 'toor', 'moong', 'दाल'],
-  oil: ['oil', 'tel', 'cooking oil', 'mustard oil', 'तेल'],
-  sugar: ['sugar', 'cheeni', 'chini', 'shakkar', 'चीनी', 'शक्कर'],
-  salt: ['salt', 'namak', 'tata salt', 'नमक'],
-  bread: ['bread', 'pav', 'paav', 'double roti', 'ब्रेड', 'पाव'],
-  tea: ['tea', 'chai', 'chai patti', 'चाय'],
-  besan: ['besan', 'gram flour', 'बेसन'],
-  poha: ['poha', 'chivda', 'पोहा'],
-};
+export const MULTILINGUAL_SYNONYMS: Record<string, string[]> = Object.fromEntries(
+  PRODUCE_CATALOG.map((entry) => [entry.key, entry.synonyms])
+);
+
+// Flattened synonym index sorted longest-phrase-first so multi-word names
+// ("shimla mirch", "patta gobhi", "sweet potato", "hara pyaz") always win over
+// shorter substrings ("mirch", "gobhi", "potato", "pyaz").
+const SORTED_CATALOG_SYNONYMS: Array<{ synonym: string; entry: CatalogProduceEntry }> =
+  PRODUCE_CATALOG.flatMap((entry) =>
+    entry.synonyms.map((synonym) => ({ synonym: synonym.toLowerCase(), entry }))
+  ).sort((a, b) => b.synonym.length - a.synonym.length);
 
 const DEVANAGARI_DIGITS: Record<string, string> = {
   '०': '0',
@@ -68,58 +35,130 @@ const DEVANAGARI_DIGITS: Record<string, string> = {
   '९': '9',
 };
 
-const SPOKEN_NUMBER_WORDS: Array<[string, string]> = [
-  ['सौ', '100'],
-  ['नब्बे', '90'],
-  ['अस्सी', '80'],
-  ['सत्तर', '70'],
-  ['साठ', '60'],
-  ['पचास', '50'],
-  ['चालीस', '40'],
-  ['तीस', '30'],
-  ['पच्चीस', '25'],
-  ['बीस', '20'],
-  ['पंद्रह', '15'],
-  ['बारह', '12'],
-  ['ग्यारह', '11'],
-  ['दस', '10'],
-  ['नौ', '9'],
-  ['आठ', '8'],
-  ['सात', '7'],
-  ['छः', '6'],
-  ['छह', '6'],
-  ['पाँच', '5'],
-  ['पांच', '5'],
-  ['चार', '4'],
-  ['तीन', '3'],
-  ['दो', '2'],
-  ['एक', '1'],
-  ['pachas', '50'],
-  ['chalis', '40'],
-  ['tees', '30'],
-  ['pachis', '25'],
-  ['bees', '20'],
-  ['pandrah', '15'],
-  ['barah', '12'],
-  ['das', '10'],
-  ['paanch', '5'],
-  ['char', '4'],
-  ['teen', '3'],
-  ['one', '1'],
-  ['two', '2'],
-  ['three', '3'],
-  ['four', '4'],
-  ['five', '5'],
-  ['six', '6'],
-  ['eight', '8'],
-  ['ten', '10'],
-  ['twelve', '12'],
-  ['twenty', '20'],
-  ['thirty', '30'],
-  ['forty', '40'],
-  ['fifty', '50'],
-  ['hundred', '100'],
+// Multi-word Hindi/English compound numbers (applied BEFORE single-word numbers)
+const COMPOUND_NUMBER_PHRASES: Array<[RegExp, string]> = [
+  [/(?:^|[\s,।])(?:five hundred|paanch sau|panch sau|पांच सौ|पाँच सौ)(?=[\s,।]|$)/gi, ' 500'],
+  [/(?:^|[\s,।])(?:four hundred|char sau|चार सौ)(?=[\s,।]|$)/gi, ' 400'],
+  [/(?:^|[\s,।])(?:three hundred|teen sau|तीन सौ)(?=[\s,।]|$)/gi, ' 300'],
+  [/(?:^|[\s,।])(?:two fifty|dhai sau|dhaai sau|ढाई सौ)(?=[\s,।]|$)/gi, ' 250'],
+  [/(?:^|[\s,।])(?:two hundred|do sau|दो सौ)(?=[\s,।]|$)/gi, ' 200'],
+  [/(?:^|[\s,।])(?:one fifty|dedh sau|derh sau|डेढ़ सौ)(?=[\s,।]|$)/gi, ' 150'],
+  [/(?:^|[\s,।])(?:one hundred|ek sau|एक सौ)(?=[\s,।]|$)/gi, ' 100'],
 ];
+
+// Token-exact English + Hindi/Hinglish single number words.
+// NOTE: "do" (Hindi for 2 AND "kar do / daal do") is handled contextually below
+// so "add kar do" never turns into "add kar 2"!
+const SPOKEN_NUMBER_WORDS: Record<string, string> = {
+  // Devanagari Hindi
+  'सौ': '100',
+  'नब्बे': '90',
+  'अस्सी': '80',
+  'सत्तर': '70',
+  'साठ': '60',
+  'पचास': '50',
+  'पैंतालीस': '45',
+  'चालीस': '40',
+  'पैंतीस': '35',
+  'तीस': '30',
+  'पच्चीस': '25',
+  'बीस': '20',
+  'उन्नीस': '19',
+  'अठारह': '18',
+  'सत्रह': '17',
+  'सोलह': '16',
+  'पंद्रह': '15',
+  'चौदह': '14',
+  'तेरह': '13',
+  'बारह': '12',
+  'ग्यारह': '11',
+  'दस': '10',
+  'नौ': '9',
+  'आठ': '8',
+  'सात': '7',
+  'छः': '6',
+  'छह': '6',
+  'पाँच': '5',
+  'पांच': '5',
+  'चार': '4',
+  'तीन': '3',
+  'दो': '2',
+  'एक': '1',
+  // Hinglish
+  sau: '100',
+  nabbe: '90',
+  assi: '80',
+  sattar: '70',
+  saath: '60',
+  pachas: '50',
+  pachaas: '50',
+  paitalis: '45',
+  paintalis: '45',
+  chalis: '40',
+  chaalis: '40',
+  paitis: '35',
+  paintis: '35',
+  tees: '30',
+  tis: '30',
+  pachis: '25',
+  pachchis: '25',
+  bees: '20',
+  bis: '20',
+  unnis: '19',
+  atharah: '18',
+  satrah: '17',
+  solah: '16',
+  pandrah: '15',
+  pandra: '15',
+  chaudah: '14',
+  terah: '13',
+  barah: '12',
+  gyarah: '11',
+  das: '10',
+  nau: '9',
+  aath: '8',
+  ath: '8',
+  saat: '7',
+  sat: '7',
+  chhe: '6',
+  chhah: '6',
+  che: '6',
+  paanch: '5',
+  panch: '5',
+  char: '4',
+  chaar: '4',
+  teen: '3',
+  ek: '1',
+  // English
+  hundred: '100',
+  ninety: '90',
+  eighty: '80',
+  seventy: '70',
+  sixty: '60',
+  fifty: '50',
+  forty: '40',
+  thirty: '30',
+  twenty: '20',
+  nineteen: '19',
+  eighteen: '18',
+  seventeen: '17',
+  sixteen: '16',
+  fifteen: '15',
+  fourteen: '14',
+  thirteen: '13',
+  twelve: '12',
+  eleven: '11',
+  ten: '10',
+  nine: '9',
+  eight: '8',
+  seven: '7',
+  six: '6',
+  five: '5',
+  four: '4',
+  three: '3',
+  two: '2',
+  one: '1',
+};
 
 const DEV_CONSONANTS: Record<string, string> = {
   क: 'k', ख: 'kh', ग: 'g', घ: 'gh', च: 'ch', छ: 'chh',
@@ -139,6 +178,10 @@ const DEV_MATRAS: Record<string, string> = {
   'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo',
   'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ं': 'n', 'ँ': 'n', 'ः': 'h',
 };
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function transliterateDevanagariWord(word: string): string {
   const chars = Array.from(word.trim());
@@ -167,27 +210,57 @@ function transliterateDevanagariWord(word: string): string {
   return out.replace(/a+/g, 'a');
 }
 
+/**
+ * Word-boundary safe phrase check so short tokens like "aam" never match "daam",
+ * "alu" never matches "chalu", and "sev" never matches "seven".
+ */
+function containsPhrase(text: string, phrase: string): boolean {
+  const p = phrase.trim().toLowerCase();
+  if (!p) return false;
+  if (/^[a-z0-9\s.&'-]+$/i.test(p)) {
+    const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(p)}(?:[^a-z0-9]|$)`, 'i');
+    return re.test(text);
+  }
+  const re = new RegExp(`(?:^|[\\s,।?!₹\\-/])${escapeRegExp(p)}(?:[\\s,।?!₹\\-/]|$)`, 'i');
+  return re.test(text);
+}
+
+function hasAnyPhrase(text: string, phrases: string[]): boolean {
+  return phrases.some((p) => containsPhrase(text, p));
+}
+
 function normalizeTranscript(raw: string): string {
   let text = String(raw || '')
     .trim()
     .toLowerCase()
     .replace(/[०-९]/g, (ch) => DEVANAGARI_DIGITS[ch] ?? ch);
 
-  // Convert token-exact Hindi/English number words safely without breaking "do" inside "doodh"/"doz"
-  const tokens = text.split(/(\s+)/);
-  const wordMap = new Map(SPOKEN_NUMBER_WORDS);
-  text = tokens
-    .map((tok) => wordMap.get(tok) || tok)
+  // 1. Multi-word compound numbers ("do sau" -> "200", "dhai sau" -> "250")
+  for (const [pattern, replacement] of COMPOUND_NUMBER_PHRASES) {
+    text = text.replace(pattern, replacement);
+  }
+
+  // 2. Context-aware Hinglish "do" -> "2" ONLY when immediately followed by a quantity/price unit
+  //    and NOT preceded by a Hindi verb ("kar do", "daal do", "band kar do").
+  text = text.replace(
+    /(^|[\s,।])do(?=\s+(?:kg|kilo|kilos|g|gm|gms|gram|grams|doz|dozen|darjan|pc|pcs|piece|pieces|packet|packets|pkt|pkts|l|litre|litres|liter|ml|rupay\w*|rupee\w*|rs|₹)\b)/gi,
+    '$12'
+  );
+
+  // 3. Token-exact single number words
+  text = text
+    .split(/(\s+)/)
+    .map((tok) => {
+      const cleanTok = tok.replace(/^[.,?!।₹]+|[.,?!।₹]+$/g, '');
+      const mapped = SPOKEN_NUMBER_WORDS[cleanTok];
+      return mapped ? tok.replace(cleanTok, mapped) : tok;
+    })
     .join('');
 
-  return text;
+  return text.replace(/\s+/g, ' ').trim();
 }
 
-function hasAnyKeyword(text: string, keywords: string[]): boolean {
-  return keywords.some((kw) => text.includes(kw));
-}
-
-function isUnitBasedItem(unitStr: string = ''): boolean {
+export function isUnitBasedItem(unitStr: string = ''): boolean {
   const u = unitStr.toLowerCase().trim();
   return (
     u.includes('dozen') ||
@@ -216,6 +289,18 @@ export function formatStockQuantityLabel(kg: number, grams: number, unitStr: str
   return `${grams} g`;
 }
 
+export interface NewItemVoiceDraft {
+  nameEn: string;
+  nameHi: string;
+  category: CatalogCategory;
+  unit: string;
+  suggestedPriceRupees: number;
+  photoUrl?: string;
+  stockKg: number;
+  stockGrams: number;
+  isCustomName?: boolean;
+}
+
 export interface ParsedVendorCommand {
   rawTranscript: string;
   action:
@@ -224,6 +309,8 @@ export interface ParsedVendorCommand {
     | 'SET_OUT_OF_STOCK'
     | 'SET_IN_STOCK'
     | 'UPDATE_PRICE'
+    | 'CREATE_NEW_ITEM'
+    | 'ITEM_NOT_IN_STOCK'
     | 'STORE_TOGGLE'
     | 'EARNINGS_CHECK'
     | 'ORDER_ACCEPT'
@@ -236,6 +323,7 @@ export interface ParsedVendorCommand {
   deltaKg: number;
   deltaGrams: number;
   newPriceRupees?: number;
+  newItemDraft?: NewItemVoiceDraft;
   targetStoreOpen?: boolean;
   orderCodeRequested?: string;
   isHighImpact: boolean;
@@ -245,49 +333,195 @@ export interface ParsedVendorCommand {
   userFeedbackEn: string;
 }
 
+const PRICE_TRIGGER_PHRASES = [
+  'rate',
+  'bhav',
+  'bhaav',
+  'price',
+  'daam',
+  'dam',
+  'rupay',
+  'rupaye',
+  'rupee',
+  'rupees',
+  'rs',
+  '₹',
+  'रेट',
+  'भाव',
+  'दाम',
+  'कीमत',
+  'रुपये',
+  'रुपए',
+  'रुपया',
+];
+
+const ADD_ACTION_PHRASES = [
+  'add',
+  'add kar',
+  'add karo',
+  'add kardo',
+  'add kar do',
+  'daal',
+  'daal do',
+  'daaldo',
+  'dal do',
+  'daldo',
+  'badha',
+  'badha do',
+  'rakh',
+  'rakh do',
+  'laga',
+  'laga do',
+  'jod',
+  'jod do',
+  'jodo',
+  'chadha',
+  'chadha do',
+  'bhar do',
+  'refill',
+  'restock',
+  'stock add',
+  'ऐड',
+  'डाल',
+  'डाल दो',
+  'बढ़ा',
+  'रख',
+  'रख दो',
+  'लगा',
+  'लगा दो',
+  'जोड़',
+  'जोड़ दो',
+  'चढ़ा',
+];
+
+const SUBTRACT_ACTION_PHRASES = [
+  'kam kar',
+  'kam karo',
+  'kam kardo',
+  'kam kar do',
+  'kam kr',
+  'ghata',
+  'ghata do',
+  'minus',
+  'deduct',
+  'reduce',
+  'remove',
+  'nikal',
+  'nikal do',
+  'nikalo',
+  'hata',
+  'hata do',
+  'bik gaya',
+  'bech diya',
+  'sold',
+  'कम कर',
+  'कम करो',
+  'घटा',
+  'माइनस',
+  'निकाल',
+  'हटा',
+  'बिक गया',
+  'बेच दिया',
+];
+
+const OUT_OF_STOCK_PHRASES = [
+  'khatam',
+  'khatm',
+  'out of stock',
+  'nahi hai',
+  'nahin hai',
+  'stock nahi',
+  'stock khatam',
+  'khalas',
+  'over',
+  'finished',
+  'खत्म',
+  'खतम',
+  'समाप्त',
+  'स्टॉक खत्म',
+  'नहीं है',
+  'आउट ऑफ स्टॉक',
+];
+
+const IN_STOCK_PHRASES = [
+  'in stock',
+  'wapas aa gaya',
+  'aa gaya',
+  'stock me hai',
+  'stock mein',
+  'available',
+  'स्टॉक में',
+  'वापस आ गया',
+  'आ गया',
+  'इन स्टॉक',
+];
+
+function stripPriceSegments(text: string): string {
+  return text
+    .replace(/₹\s*\d+(?:\.\d+)?/g, ' ')
+    .replace(/\b\d+(?:\.\d+)?\s*(?:rupay\w*|rupee\w*|rs\.?|₹|रुपये|रुपए|रुपया)\b/gi, ' ')
+    .replace(/(?:\brate\b|\bbhav\b|\bbhaav\b|\bprice\b|\bdaam\b|रेट|भाव|दाम|कीमत)\D{0,16}\d+(?:\.\d+)?/gi, ' ');
+}
+
+function stripQuantitySegments(text: string): string {
+  return text.replace(
+    /\d+(?:\.\d+)?\s*(?:kg|kilo|kilos|g|gm|gms|gram|grams|pc|pcs|piece|pieces|packet|packets|pkt|pkts|doz|dozen|darjan|l|litre|litres|liter|ml|किलो|ग्राम|पैकेट|पीस|दर्जन|लीटर)/gi,
+    ' '
+  );
+}
+
 /**
- * Parse colloquial regional quantities (e.g. paav kilo, aadha kilo, dhaai kilo, 2 dozen, 20 किलो)
+ * Parse colloquial English & Hindi/Hinglish quantities
+ * (e.g. "paav kilo", "aadha kilo", "half kg", "dedh kilo", "2 dozen", "20 kilo", "500 gram").
  */
-export function parseColloquialQuantity(text: string, itemUnit: string = ''): { kg: number; grams: number } {
+export function parseColloquialQuantity(
+  text: string,
+  itemUnit: string = ''
+): { kg: number; grams: number; hasExplicitQuantity: boolean; spokenUnitHint?: string } {
   const t = normalizeTranscript(text);
   const unitIsDozen = itemUnit.toLowerCase().includes('dozen') || itemUnit.toLowerCase().includes('doz');
 
-  // 1. Explicit numeric dozen ("2 dozen", "3 darjan", "2 दर्जन") takes precedence over bare "dozen"
+  // 1. Explicit numeric dozen ("2 dozen", "3 darjan", "2 दर्जन")
   const numDozenMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:doz|dozen|darjan|दर्जन)/i);
   if (numDozenMatch) {
     const numDoz = parseFloat(numDozenMatch[1]);
-    return { kg: Math.round(unitIsDozen ? numDoz : numDoz * 12), grams: 0 };
+    return {
+      kg: Math.max(1, Math.round(unitIsDozen ? numDoz : numDoz * 12)),
+      grams: 0,
+      hasExplicitQuantity: true,
+      spokenUnitHint: '1 dozen',
+    };
   }
 
-  // 2. Vernacular Fractions (Hinglish & Devanagari)
-  if (hasAnyKeyword(t, ['paav', 'pauwa', 'pao', 'paanv', 'पाव किलो', 'पाव'])) {
-    return { kg: 0, grams: 250 };
+  // 2. Vernacular English & Hindi Fractions
+  if (hasAnyPhrase(t, ['paav', 'pauwa', 'pao', 'quarter kg', 'quarter kilo', 'पाव किलो', 'पाव'])) {
+    return { kg: 0, grams: 250, hasExplicitQuantity: true };
   }
-  if (hasAnyKeyword(t, ['aadha darjan', 'adha dozen', 'आधा दर्जन'])) {
-    return { kg: 6, grams: 0 };
+  if (hasAnyPhrase(t, ['aadha darjan', 'adha darjan', 'aadha dozen', 'adha dozen', 'half dozen', 'आधा दर्जन'])) {
+    return { kg: unitIsDozen ? 1 : 6, grams: 0, hasExplicitQuantity: true, spokenUnitHint: '1 pc' };
   }
-  if (hasAnyKeyword(t, ['aadha kilo', 'adha kilo', 'aadha kg', 'adha kg', 'आधा किलो'])) {
-    return { kg: 0, grams: 500 };
+  if (hasAnyPhrase(t, ['aadha kilo', 'adha kilo', 'aadha kg', 'adha kg', 'half kg', 'half kilo', 'आधा किलो'])) {
+    return { kg: 0, grams: 500, hasExplicitQuantity: true };
   }
-  if (hasAnyKeyword(t, ['pawn kilo', 'paun kilo', 'पौन किलो'])) {
-    return { kg: 0, grams: 750 };
+  if (hasAnyPhrase(t, ['pawn kilo', 'paun kilo', 'पौन किलो'])) {
+    return { kg: 0, grams: 750, hasExplicitQuantity: true };
   }
-  if (hasAnyKeyword(t, ['sawa kilo', 'sava kilo', 'सवा किलो'])) {
-    return { kg: 1, grams: 250 };
+  if (hasAnyPhrase(t, ['sawa kilo', 'sava kilo', 'सवा किलो'])) {
+    return { kg: 1, grams: 250, hasExplicitQuantity: true };
   }
-  if (hasAnyKeyword(t, ['derh kilo', 'dedh kilo', 'der kilo', 'डेढ़ किलो'])) {
-    return { kg: 1, grams: 500 };
+  if (hasAnyPhrase(t, ['derh kilo', 'dedh kilo', 'der kilo', 'डेढ़ किलो'])) {
+    return { kg: 1, grams: 500, hasExplicitQuantity: true };
   }
-  if (hasAnyKeyword(t, ['dhaai kilo', 'dhaye kilo', 'dhai kilo', 'ढाई किलो'])) {
-    return { kg: 2, grams: 500 };
+  if (hasAnyPhrase(t, ['dhaai kilo', 'dhaye kilo', 'dhai kilo', 'ढाई किलो'])) {
+    return { kg: 2, grams: 500, hasExplicitQuantity: true };
   }
-  if (hasAnyKeyword(t, ['ek darjan', 'darjan', 'dozen', 'दर्जन'])) {
-    return { kg: unitIsDozen ? 1 : 12, grams: 0 };
+  if (hasAnyPhrase(t, ['1 darjan', 'ek darjan', 'darjan', 'dozen', 'दर्जन'])) {
+    return { kg: unitIsDozen ? 1 : 12, grams: 0, hasExplicitQuantity: true, spokenUnitHint: '1 dozen' };
   }
 
-  // 3. Standard Regex pattern (English + Devanagari units)
+  // 3. Standard number + unit pattern (English + Hindi)
   const numUnitRegex =
-    /(\d+(?:\.\d+)?)\s*(kg|kilo|kilos|g|gm|gms|gram|grams|pc|pcs|piece|pieces|packet|packets|pkt|pkts|l|litre|ml|किलो|ग्राम|पैकेट|पीस|लीटर)/i;
+    /(\d+(?:\.\d+)?)\s*(kg|kilo|kilos|g|gm|gms|gram|grams|pc|pcs|piece|pieces|packet|packets|pkt|pkts|l|litre|litres|liter|ml|किलो|ग्राम|पैकेट|पीस|लीटर)/i;
   const match = t.match(numUnitRegex);
   if (match) {
     const val = parseFloat(match[1]);
@@ -296,31 +530,51 @@ export function parseColloquialQuantity(text: string, itemUnit: string = ''): { 
     if (unit === 'ग्राम' || (unit.startsWith('g') && !unit.startsWith('k'))) {
       const kg = Math.floor(val / 1000);
       const grams = Math.round(val % 1000);
-      return { kg, grams };
+      return { kg, grams, hasExplicitQuantity: true };
     }
+
+    const spokenUnitHint =
+      unit === 'pc' || unit === 'pcs' || unit === 'piece' || unit === 'pieces' || unit === 'पीस'
+        ? '1 pc'
+        : unit === 'l' || unit === 'litre' || unit === 'litres' || unit === 'liter' || unit === 'लीटर'
+        ? '1 L'
+        : unit === 'ml'
+        ? '500 ml'
+        : undefined;
+
     const kg = Math.floor(val);
     const grams = Math.round((val - kg) * 1000);
-    return { kg, grams };
+    return { kg, grams, hasExplicitQuantity: true, spokenUnitHint };
   }
 
-  // 4. Lone Number fallback (e.g. "tamatar 20 add karo")
-  const loneNum = t.match(/\d+/);
+  // 4. Lone number fallback ONLY after stripping price expressions (so "rate 40" never becomes 40 kg!)
+  const withoutPrices = stripPriceSegments(t);
+  const loneNum = withoutPrices.match(/\b(\d+(?:\.\d+)?)\b/);
   if (loneNum) {
-    return { kg: parseInt(loneNum[0], 10), grams: 0 };
+    const val = parseFloat(loneNum[1]);
+    const kg = Math.floor(val);
+    const grams = Math.round((val - kg) * 1000);
+    if (kg > 0 || grams > 0) {
+      return { kg, grams, hasExplicitQuantity: true };
+    }
   }
 
-  // Default step
-  return { kg: 5, grams: 0 };
+  // Default step when vendor did not specify a quantity
+  return { kg: 10, grams: 0, hasExplicitQuantity: false };
 }
 
 /**
- * Extracts explicit target price without accidentally grabbing leading quantity ("1 kg tomato rate 40" -> 40)
+ * Extracts explicit target price (in ₹) without grabbing leading weight/quantity numbers.
  */
 function extractTargetPriceRupees(text: string): number | null {
+  const hasPriceWord =
+    text.includes('₹') || hasAnyPhrase(text, PRICE_TRIGGER_PHRASES);
+  if (!hasPriceWord) return null;
+
   const patterns: RegExp[] = [
     /₹\s*(\d+)/,
-    /(\d+)\s*(?:rupay|rupee|rupees|rs|₹|रुपये|रुपए|रुपया)/,
-    /(?:\brate\b|\bbhav\b|\bprice\b|\bdaam\b|रेट|भाव|दाम|कीमत)\D{0,16}(\d+)/,
+    /(\d+)\s*(?:rupay\w*|rupee\w*|rs\.?|₹|रुपये|रुपए|रुपया)/i,
+    /(?:\brate\b|\bbhav\b|\bbhaav\b|\bprice\b|\bdaam\b|रेट|भाव|दाम|कीमत)\D{0,18}(\d+)/i,
   ];
   for (const re of patterns) {
     const m = text.match(re);
@@ -330,11 +584,7 @@ function extractTargetPriceRupees(text: string): number | null {
     }
   }
 
-  // Last standalone number NOT immediately followed by weight/qty units
-  const cleaned = text.replace(
-    /\d+(?:\.\d+)?\s*(?:kg|kilo|kilos|g|gm|gms|gram|grams|pc|pcs|piece|packet|pkt|doz|dozen|l|litre|ml|किलो|ग्राम|पैकेट|पीस|दर्जन)/gi,
-    ''
-  );
+  const cleaned = stripQuantitySegments(text);
   const allNums = cleaned.match(/\d+/g);
   if (allNums && allNums.length > 0) {
     const lastVal = parseInt(allNums[allNums.length - 1], 10);
@@ -344,7 +594,60 @@ function extractTargetPriceRupees(text: string): number | null {
 }
 
 /**
- * Match spoken text (English, Hinglish, or Devanagari) to active stock produce item in the store
+ * Extracts a bare follow-up price reply when the voice modal is already asking
+ * the vendor for a new item's price (e.g. "30", "30 rupaye", "tees rupaye kilo").
+ */
+export function extractFollowUpPriceRupees(rawTranscript: string): number | null {
+  const t = normalizeTranscript(rawTranscript);
+  // If the vendor spoke a different produce item or store/order command, treat it as a fresh command instead.
+  if (matchCatalogProduce(t) || matchProduceItem(t)) return null;
+  if (
+    hasAnyPhrase(t, [
+      'dukan', 'dukaan', 'store', 'shop', 'order', 'kamai', 'earning',
+      'दुकान', 'ऑर्डर', 'कमाई',
+    ])
+  ) {
+    return null;
+  }
+
+  const explicitPrice = extractTargetPriceRupees(t);
+  if (explicitPrice) return explicitPrice;
+
+  // Bare number reply like "30" or "35 per kg"
+  const cleanNum = t.match(/\b(\d{1,4})\b/);
+  if (cleanNum?.[1]) {
+    const val = parseInt(cleanNum[1], 10);
+    if (Number.isFinite(val) && val > 0 && val <= 5000) return val;
+  }
+  return null;
+}
+
+function buildSearchSpace(normalizedText: string): string {
+  const devTokens = normalizedText
+    .split(/[\s,।?!₹\-/]+/)
+    .filter((w) => /[\u0900-\u097F]/.test(w))
+    .map(transliterateDevanagariWord);
+  return `${normalizedText} ${devTokens.join(' ')}`.trim();
+}
+
+/**
+ * Match spoken English/Hindi/Hinglish text to the canonical Produce Catalog
+ * (works even when the vendor currently has 0 items in stock).
+ */
+export function matchCatalogProduce(text: string): CatalogProduceEntry | null {
+  const t = normalizeTranscript(text);
+  const searchSpace = buildSearchSpace(t);
+
+  for (const { synonym, entry } of SORTED_CATALOG_SYNONYMS) {
+    if (containsPhrase(searchSpace, synonym)) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+/**
+ * Match spoken text (English, Hinglish, or Devanagari Hindi) to an active item in the vendor's shop.
  */
 export function matchProduceItem(text: string) {
   const t = normalizeTranscript(text);
@@ -353,51 +656,56 @@ export function matchProduceItem(text: string) {
     return null;
   }
 
-  // Also build phonetic transliterated version of Devanagari words so unseen shop items match nameEn
-  const devTokens = t
-    .split(/[\s,।?!₹-]+/)
-    .filter((w) => /[\u0900-\u097F]/.test(w))
-    .map(transliterateDevanagariWord);
-  const combinedSearchSpace = `${t} ${devTokens.join(' ')}`;
+  const searchSpace = buildSearchSpace(t);
 
-  // 1. Canonical multilingual synonyms match across nameEn and nameHi
-  for (const [canonical, synonyms] of Object.entries(MULTILINGUAL_SYNONYMS)) {
-    const isMatched = synonyms.some((syn) => combinedSearchSpace.includes(syn));
-    if (isMatched) {
+  // 1. Canonical longest-phrase-first catalog match mapped to vendor's inventory
+  for (const { synonym, entry } of SORTED_CATALOG_SYNONYMS) {
+    if (containsPhrase(searchSpace, synonym)) {
       const found = currentStock.find((item) => {
         const en = item.nameEn.toLowerCase();
         const hi = (item.nameHi || '').toLowerCase();
         return (
-          en.includes(canonical) ||
-          synonyms.some((s) => en.includes(s) || (hi && hi.includes(s)))
+          containsPhrase(en, entry.nameEn.toLowerCase()) ||
+          entry.synonyms.some(
+            (s) => containsPhrase(en, s) || (hi && containsPhrase(hi, s))
+          )
         );
       });
       if (found) {
-        return { item: found, canonicalKey: canonical };
+        return { item: found, canonicalKey: entry.key, catalogEntry: entry };
       }
+      // Catalog matched a specific known vegetable (e.g. "Potato") that isn't in shop yet —
+      // don't accidentally fuzzy-match an unrelated stock item!
+      return null;
     }
   }
 
-  // 2. Direct nameEn / nameHi substring or significant word match for any custom SKU/medicine/grocery item
+  // 2. Direct nameEn / nameHi match for any custom SKU already in the shop
   const stopWords = new Set([
-    'add', 'karo', 'kardo', 'kar', 'daal', 'badha', 'kam', 'minus', 'deduct', 'nikalo',
-    'rate', 'bhav', 'price', 'daam', 'rupay', 'rs', 'kg', 'kilo', 'gram', 'packet',
-    'out', 'stock', 'khatam', 'in', 'hai', 'the', 'fresh', 'desi', 'करो', 'ऐड',
-    'किलो', 'ग्राम', 'रुपये', 'भाव', 'रेट', 'कम', 'खत्म',
+    'add', 'karo', 'kardo', 'kar', 'kr', 'do', 'de', 'daal', 'dal', 'badha',
+    'rakh', 'laga', 'jod', 'kam', 'ghata', 'minus', 'deduct', 'nikal', 'nikalo',
+    'hata', 'rate', 'bhav', 'bhaav', 'price', 'daam', 'rupay', 'rupaye', 'rupee',
+    'rupees', 'rs', 'kg', 'kilo', 'kilos', 'gram', 'grams', 'gm', 'packet',
+    'dozen', 'darjan', 'piece', 'out', 'stock', 'khatam', 'in', 'hai', 'ka',
+    'ki', 'ke', 'ko', 'me', 'mein', 'the', 'fresh', 'desi', 'please', 'bhai',
+    'करो', 'कर', 'दो', 'ऐड', 'डाल', 'रख', 'लगा', 'जोड़', 'किलो', 'ग्राम',
+    'रुपये', 'भाव', 'रेट', 'दाम', 'कम', 'खत्म', 'का', 'की', 'के', 'में',
   ]);
-  const spokenTokens = combinedSearchSpace
-    .split(/[\s,।?!₹-]+/)
+  const spokenTokens = searchSpace
+    .split(/[\s,।?!₹\-/]+/)
     .filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !stopWords.has(w));
 
   for (const item of currentStock) {
     const en = item.nameEn.toLowerCase();
     const hi = (item.nameHi || '').toLowerCase();
-    if (combinedSearchSpace.includes(en) || (hi && combinedSearchSpace.includes(hi))) {
+    if (containsPhrase(searchSpace, en) || (hi && containsPhrase(searchSpace, hi))) {
       return { item, canonicalKey: item.nameEn };
     }
     const itemWords = en.split(/[\s/,&-]+/).filter((w) => w.length >= 3);
     if (
-      itemWords.some((iw) => spokenTokens.some((st) => st.includes(iw) || iw.includes(st)))
+      itemWords.some((iw) =>
+        spokenTokens.some((st) => st === iw || (st.length >= 4 && iw.includes(st)))
+      )
     ) {
       return { item, canonicalKey: item.nameEn };
     }
@@ -407,31 +715,78 @@ export function matchProduceItem(text: string) {
 }
 
 /**
- * Main Multilingual Voice Command Parser (English, Hinglish & Devanagari Hindi)
+ * Fallback noun extractor for custom regional sabzis/items not yet in PRODUCE_CATALOG
+ * (e.g. "10 kilo singhada add kar do" -> "Singhada").
+ */
+function extractCustomProduceName(rawTranscript: string): string | null {
+  let cleaned = normalizeTranscript(rawTranscript);
+  cleaned = stripPriceSegments(cleaned);
+  cleaned = stripQuantitySegments(cleaned);
+
+  const fillerWords = new Set([
+    'add', 'karo', 'kardo', 'kar', 'kr', 'do', 'de', 'diya', 'daal', 'dal',
+    'daaldo', 'daldo', 'badha', 'rakh', 'laga', 'jod', 'jodo', 'chadha', 'bhar',
+    'refill', 'restock', 'new', 'naya', 'nayi', 'item', 'product', 'sabzi', 'sabji',
+    'rate', 'bhav', 'bhaav', 'price', 'daam', 'rupay', 'rupaye', 'rupee', 'rupees',
+    'rs', 'per', 'prati', 'kg', 'kilo', 'kilos', 'gram', 'grams', 'gm', 'gms',
+    'pc', 'pcs', 'piece', 'pieces', 'packet', 'packets', 'pkt', 'dozen', 'doz',
+    'darjan', 'litre', 'liter', 'ml', 'paav', 'pao', 'aadha', 'adha', 'half',
+    'dedh', 'derh', 'dhai', 'dhaai', 'sawa', 'sava', 'paun', 'stock', 'in', 'me',
+    'mein', 'shop', 'dukan', 'dukaan', 'store', 'ka', 'ki', 'ke', 'ko', 'se', 'par',
+    'hai', 'ho', 'gaya', 'gayi', 'please', 'pls', 'bhai', 'ji', 'mera', 'meri',
+    'mere', 'aaj', 'abhi', 'set', 'update', 'change', 'make', 'to', 'at', 'of',
+    'the', 'a', 'an', 'and', 'aur', 'or',
+    'ऐड', 'करो', 'कर', 'दो', 'डाल', 'रख', 'लगा', 'जोड़', 'बढ़ा', 'नया', 'नई',
+    'दुकान', 'स्टॉक', 'में', 'का', 'की', 'के', 'को', 'से', 'पर', 'है', 'हो', 'गया',
+    'किलो', 'ग्राम', 'दर्जन', 'पीस', 'पैकेट', 'लीटर', 'रुपये', 'रुपए', 'रुपया',
+    'रेट', 'भाव', 'दाम', 'कीमत', 'आधा', 'पाव', 'डेढ़', 'ढाई', 'सवा',
+  ]);
+
+  const remaining = cleaned
+    .split(/[\s,।?!₹\-/]+/)
+    .map((w) => w.replace(/[^a-z\u0900-\u097F]/gi, ''))
+    .filter((w) => w.length >= 3 && !fillerWords.has(w));
+
+  if (remaining.length === 0 || remaining.length > 3) return null;
+
+  return remaining
+    .map((w) => (/[a-z]/i.test(w) ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(' ');
+}
+
+/**
+ * Main English + Hindi/Hinglish Vendor Voice Command Parser
  */
 export function parseVendorVoiceCommand(transcript: string): ParsedVendorCommand {
   const raw = (transcript || '').trim();
   const t = normalizeTranscript(raw);
 
+  // Pre-check whether a produce item is mentioned so bare "band karo" never closes shop by mistake
+  const matchedInShop = matchProduceItem(t);
+  const matchedInCatalog = matchedInShop?.catalogEntry ?? matchCatalogProduce(t);
+  const mentionsProduce = Boolean(matchedInShop || matchedInCatalog);
+
   // 1. STORE CLOSE / OPEN
-  if (
-    hasAnyKeyword(t, [
-      'dukan band',
-      'dukaan band',
-      'store close',
-      'store band',
-      'shop close',
-      'shop band',
-      'dukan badha',
-      'band karo',
-      'close store',
-      'close shop',
-      'दुकान बंद',
-      'स्टोर बंद',
-      'शॉप बंद',
-      'बंद कर',
-    ])
-  ) {
+  const explicitStoreClose = hasAnyPhrase(t, [
+    'dukan band',
+    'dukaan band',
+    'store close',
+    'store band',
+    'shop close',
+    'shop band',
+    'close store',
+    'close shop',
+    'offline karo',
+    'offline kar do',
+    'दुकान बंद',
+    'स्टोर बंद',
+    'शॉप बंद',
+    'ऑफलाइन कर',
+  ]);
+  const bareStoreClose =
+    !mentionsProduce && hasAnyPhrase(t, ['band karo', 'band kar do', 'band kardo', 'बंद कर', 'बंद करो']);
+
+  if (explicitStoreClose || bareStoreClose) {
     return {
       rawTranscript: raw,
       action: 'STORE_TOGGLE',
@@ -446,26 +801,28 @@ export function parseVendorVoiceCommand(transcript: string): ParsedVendorCommand
     };
   }
 
-  if (
-    hasAnyKeyword(t, [
-      'dukan khol',
-      'dukaan khol',
-      'dukan chalu',
-      'dukaan chalu',
-      'store open',
-      'store chalu',
-      'shop open',
-      'khol do',
-      'open store',
-      'open shop',
-      'online karo',
-      'chalu karo',
-      'दुकान खोल',
-      'दुकान चालू',
-      'खोल दो',
-      'ऑनलाइन कर',
-    ])
-  ) {
+  const explicitStoreOpen = hasAnyPhrase(t, [
+    'dukan khol',
+    'dukaan khol',
+    'dukan chalu',
+    'dukaan chalu',
+    'store open',
+    'store chalu',
+    'shop open',
+    'shop chalu',
+    'open store',
+    'open shop',
+    'online karo',
+    'online kar do',
+    'दुकान खोल',
+    'दुकान चालू',
+    'स्टोर खोल',
+    'ऑनलाइन कर',
+  ]);
+  const bareStoreOpen =
+    !mentionsProduce && hasAnyPhrase(t, ['khol do', 'chalu karo', 'chalu kar do', 'खोल दो', 'चालू करो']);
+
+  if (explicitStoreOpen || bareStoreOpen) {
     return {
       rawTranscript: raw,
       action: 'STORE_TOGGLE',
@@ -480,15 +837,17 @@ export function parseVendorVoiceCommand(transcript: string): ParsedVendorCommand
 
   // 2. EARNINGS / PAYOUT INQUIRY
   if (
-    hasAnyKeyword(t, [
+    hasAnyPhrase(t, [
       'kamai',
       'kamaai',
       'earning',
       'earnings',
       'kitna kamaya',
       'aaj ka paisa',
+      'aaj ki kamai',
       'payout',
       'hisab',
+      'hisaab',
       'कमाई',
       'कमाया',
       'हिसाब',
@@ -508,15 +867,16 @@ export function parseVendorVoiceCommand(transcript: string): ParsedVendorCommand
   }
 
   // 3. ORDER PACKED & ACCEPT
-  const orderNumMatch = t.match(/(\d{4})/);
+  const orderNumMatch = t.match(/\b(\d{4})\b/);
   const orderCodeRequested = orderNumMatch ? `#DM-${orderNumMatch[1]}` : undefined;
 
   if (
-    hasAnyKeyword(t, [
+    hasAnyPhrase(t, [
       'pack ho gaya',
       'order pack',
       'packing complete',
       'ready ho gaya',
+      'order ready',
       'mark ready',
       'पैक हो गया',
       'ऑर्डर पैक',
@@ -544,11 +904,12 @@ export function parseVendorVoiceCommand(transcript: string): ParsedVendorCommand
   }
 
   if (
-    hasAnyKeyword(t, [
+    hasAnyPhrase(t, [
       'order accept',
       'accept order',
       'naya order le lo',
       'order lo',
+      'order le lo',
       'order lelo',
       'ऑर्डर स्वीकार',
       'ऑर्डर एक्सेप्ट',
@@ -575,204 +936,207 @@ export function parseVendorVoiceCommand(transcript: string): ParsedVendorCommand
     };
   }
 
-  // Resolve target item for stock/price actions
-  const matched = matchProduceItem(t);
+  // Classify stock/price intent flags
+  const isOutOfStockIntent = hasAnyPhrase(t, OUT_OF_STOCK_PHRASES);
+  const isInStockIntent = hasAnyPhrase(t, IN_STOCK_PHRASES);
+  const isSubtractIntent =
+    hasAnyPhrase(t, SUBTRACT_ACTION_PHRASES) || /\bkam\s*$/.test(t) || /-\s*\d/.test(t);
+  const isAddIntent = hasAnyPhrase(t, ADD_ACTION_PHRASES);
+  const extractedPrice = extractTargetPriceRupees(t);
 
-  // 4. OUT OF STOCK / IN STOCK TOGGLE
-  if (
-    hasAnyKeyword(t, [
-      'khatam',
-      'out of stock',
-      'nahi hai',
-      'stock nahi',
-      'sampala',
-      'khalas',
-      'खत्म',
-      'खतम',
-      'समाप्त',
-      'स्टॉक खत्म',
-      'नहीं है',
-      'आउट ऑफ स्टॉक',
-    ])
-  ) {
-    if (matched) {
+  // =====================================================================
+  // BRANCH A: ITEM ALREADY EXISTS IN VENDOR'S INVENTORY
+  // =====================================================================
+  if (matchedInShop) {
+    const { item } = matchedInShop;
+
+    // A1. Out of stock
+    if (isOutOfStockIntent) {
       return {
         rawTranscript: raw,
         action: 'SET_OUT_OF_STOCK',
-        targetProduce: matched.item.nameEn,
-        matchedStockId: matched.item.id,
-        matchedItemNameEn: matched.item.nameEn,
-        matchedItemUnit: matched.item.unit,
+        targetProduce: item.nameEn,
+        matchedStockId: item.id,
+        matchedItemNameEn: item.nameEn,
+        matchedItemUnit: item.unit,
         deltaKg: 0,
         deltaGrams: 0,
         isHighImpact: true,
-        confirmationPromptHi: `${matched.item.nameEn} को Out of Stock करें? ग्राहक इसे ऑर्डर नहीं कर पाएंगे।`,
-        confirmationPromptEn: `Mark ${matched.item.nameEn} as Out of Stock? Customers will not be able to order it.`,
-        userFeedbackHi: `${matched.item.nameEn} को Out of Stock (स्टॉक समाप्त) कर दिया गया है।`,
-        userFeedbackEn: `${matched.item.nameEn} marked Out of Stock.`,
+        confirmationPromptHi: `${item.nameEn} को Out of Stock करें? ग्राहक इसे ऑर्डर नहीं कर पाएंगे।`,
+        confirmationPromptEn: `Mark ${item.nameEn} as Out of Stock? Customers will not be able to order it.`,
+        userFeedbackHi: `${item.nameEn} को Out of Stock (स्टॉक समाप्त) कर दिया गया है।`,
+        userFeedbackEn: `${item.nameEn} marked Out of Stock.`,
       };
     }
-  }
 
-  if (
-    hasAnyKeyword(t, [
-      'in stock',
-      'wapas aa gaya',
-      'stock me hai',
-      'stock mein',
-      'स्टॉक में',
-      'वापस आ गया',
-      'इन स्टॉक',
-    ])
-  ) {
-    if (matched) {
-      const targetKg =
-        matched.item.stockKg && matched.item.stockKg > 0 ? matched.item.stockKg : 10;
-      const targetGrams =
-        matched.item.stockKg && matched.item.stockKg > 0 ? matched.item.stockGrams ?? 0 : 0;
-      const qtyLabel = formatStockQuantityLabel(targetKg, targetGrams, matched.item.unit);
+    // A2. Back in stock
+    if (isInStockIntent) {
+      const targetKg = item.stockKg && item.stockKg > 0 ? item.stockKg : 10;
+      const targetGrams = item.stockKg && item.stockKg > 0 ? item.stockGrams ?? 0 : 0;
+      const qtyLabel = formatStockQuantityLabel(targetKg, targetGrams, item.unit);
 
       return {
         rawTranscript: raw,
         action: 'SET_IN_STOCK',
-        targetProduce: matched.item.nameEn,
-        matchedStockId: matched.item.id,
-        matchedItemNameEn: matched.item.nameEn,
-        matchedItemUnit: matched.item.unit,
+        targetProduce: item.nameEn,
+        matchedStockId: item.id,
+        matchedItemNameEn: item.nameEn,
+        matchedItemUnit: item.unit,
         deltaKg: targetKg,
         deltaGrams: targetGrams,
         isHighImpact: false,
-        userFeedbackHi: `${matched.item.nameEn} दोबारा In Stock (${qtyLabel}) कर दिया गया है।`,
-        userFeedbackEn: `${matched.item.nameEn} is back In Stock (${qtyLabel}).`,
+        userFeedbackHi: `${item.nameEn} दोबारा In Stock (${qtyLabel}) कर दिया गया है।`,
+        userFeedbackEn: `${item.nameEn} is back In Stock (${qtyLabel}).`,
       };
     }
-  }
 
-  // 5. UPDATE PRICE (Rate / Bhav)
-  if (
-    hasAnyKeyword(t, [
-      'rate',
-      'bhav',
-      'price',
-      'daam',
-      'rupay',
-      'rupee',
-      'rupees',
-      '₹',
-      'रेट',
-      'भाव',
-      'दाम',
-      'कीमत',
-      'रुपये',
-      'रुपए',
-      'रुपया',
-    ])
-  ) {
-    const newPrice = extractTargetPriceRupees(t);
-    if (newPrice && matched) {
+    // A3. Subtract stock
+    if (isSubtractIntent) {
+      const { kg, grams } = parseColloquialQuantity(t, item.unit);
+      const curTotalGrams = (item.stockKg ?? 0) * 1000 + (item.stockGrams ?? 0);
+      const nextTotalGrams = Math.max(0, curTotalGrams - (kg * 1000 + grams));
+      const finalKg = Math.floor(nextTotalGrams / 1000);
+      const finalGrams = nextTotalGrams % 1000;
+      const qtyLabel = formatStockQuantityLabel(finalKg, finalGrams, item.unit);
+
+      return {
+        rawTranscript: raw,
+        action: 'SUBTRACT_STOCK',
+        targetProduce: item.nameEn,
+        matchedStockId: item.id,
+        matchedItemNameEn: item.nameEn,
+        matchedItemUnit: item.unit,
+        deltaKg: -kg,
+        deltaGrams: -grams,
+        isHighImpact: false,
+        userFeedbackHi: `${item.nameEn} अब ${qtyLabel} बचा है।`,
+        userFeedbackEn: `${item.nameEn} reduced to ${qtyLabel}.`,
+      };
+    }
+
+    // A4. Compound Add Stock + Price (e.g. "20 kilo aalu 30 rupaye add kar do")
+    const parsedQty = parseColloquialQuantity(t, item.unit);
+    if (extractedPrice && isAddIntent && parsedQty.hasExplicitQuantity) {
+      const curTotalGrams = (item.stockKg ?? 0) * 1000 + (item.stockGrams ?? 0);
+      const nextTotalGrams = curTotalGrams + parsedQty.kg * 1000 + parsedQty.grams;
+      const finalKg = Math.floor(nextTotalGrams / 1000);
+      const finalGrams = nextTotalGrams % 1000;
+      const qtyLabel = formatStockQuantityLabel(finalKg, finalGrams, item.unit);
+
+      return {
+        rawTranscript: raw,
+        action: 'ADD_STOCK',
+        targetProduce: item.nameEn,
+        matchedStockId: item.id,
+        matchedItemNameEn: item.nameEn,
+        matchedItemUnit: item.unit,
+        deltaKg: parsedQty.kg,
+        deltaGrams: parsedQty.grams,
+        newPriceRupees: extractedPrice,
+        isHighImpact: false,
+        userFeedbackHi: `${item.nameEn} अब ${qtyLabel} और रेट ₹${extractedPrice} सेट हो गया है।`,
+        userFeedbackEn: `${item.nameEn} updated to ${qtyLabel} at ₹${extractedPrice}.`,
+      };
+    }
+
+    // A5. Update price only (e.g. "pyaaz ka rate 40")
+    if (extractedPrice) {
       return {
         rawTranscript: raw,
         action: 'UPDATE_PRICE',
-        targetProduce: matched.item.nameEn,
-        matchedStockId: matched.item.id,
-        matchedItemNameEn: matched.item.nameEn,
-        matchedItemUnit: matched.item.unit,
+        targetProduce: item.nameEn,
+        matchedStockId: item.id,
+        matchedItemNameEn: item.nameEn,
+        matchedItemUnit: item.unit,
         deltaKg: 0,
         deltaGrams: 0,
-        newPriceRupees: newPrice,
+        newPriceRupees: extractedPrice,
         isHighImpact: false,
-        userFeedbackHi: `${matched.item.nameEn} का नया रेट ₹${newPrice} सेट कर दिया गया है।`,
-        userFeedbackEn: `${matched.item.nameEn} price updated to ₹${newPrice}.`,
+        userFeedbackHi: `${item.nameEn} का नया रेट ₹${extractedPrice} सेट कर दिया गया है।`,
+        userFeedbackEn: `${item.nameEn} price updated to ₹${extractedPrice}.`,
       };
     }
-  }
 
-  // 6. SUBTRACT / DEDUCT STOCK (Sold or reduced stock)
-  if (
-    matched &&
-    (hasAnyKeyword(t, [
-      'kam kar',
-      'kam karo',
-      'kam kr',
-      'ghata',
-      'minus',
-      'deduct',
-      'reduce',
-      'nikal',
-      'hata',
-      'bik gaya',
-      'bech diya',
-      'कम कर',
-      'घटा',
-      'माइनस',
-      'निकाल',
-      'हटा',
-      'बिक गया',
-    ]) ||
-      /\bkam\s*$/.test(t) ||
-      /-\s*\d/.test(t))
-  ) {
-    const { kg, grams } = parseColloquialQuantity(t, matched.item.unit);
-    const curTotalGrams = (matched.item.stockKg ?? 0) * 1000 + (matched.item.stockGrams ?? 0);
-    const nextTotalGrams = Math.max(0, curTotalGrams - (kg * 1000 + grams));
+    // A6. Add / Refill stock
+    const curTotalGrams = (item.stockKg ?? 0) * 1000 + (item.stockGrams ?? 0);
+    const nextTotalGrams = curTotalGrams + parsedQty.kg * 1000 + parsedQty.grams;
     const finalKg = Math.floor(nextTotalGrams / 1000);
     const finalGrams = nextTotalGrams % 1000;
-    const qtyLabel = formatStockQuantityLabel(finalKg, finalGrams, matched.item.unit);
-
-    return {
-      rawTranscript: raw,
-      action: 'SUBTRACT_STOCK',
-      targetProduce: matched.item.nameEn,
-      matchedStockId: matched.item.id,
-      matchedItemNameEn: matched.item.nameEn,
-      matchedItemUnit: matched.item.unit,
-      deltaKg: -kg,
-      deltaGrams: -grams,
-      isHighImpact: false,
-      userFeedbackHi: `${matched.item.nameEn} अब ${qtyLabel} बचा है।`,
-      userFeedbackEn: `${matched.item.nameEn} reduced to ${qtyLabel}.`,
-    };
-  }
-
-  // 7. ADD / REFILL STOCK
-  if (
-    matched &&
-    (hasAnyKeyword(t, [
-      'add',
-      'daal',
-      'dal do',
-      'badha',
-      'rakh',
-      'nakho',
-      'taka',
-      'jodo',
-      'ऐड',
-      'डाल दो',
-      'बढ़ा',
-      'रख दो',
-      'जोड़',
-    ]) ||
-      matched)
-  ) {
-    const { kg, grams } = parseColloquialQuantity(t, matched.item.unit);
-    const curTotalGrams = (matched.item.stockKg ?? 0) * 1000 + (matched.item.stockGrams ?? 0);
-    const nextTotalGrams = curTotalGrams + kg * 1000 + grams;
-    const finalKg = Math.floor(nextTotalGrams / 1000);
-    const finalGrams = nextTotalGrams % 1000;
-    const qtyLabel = formatStockQuantityLabel(finalKg, finalGrams, matched.item.unit);
+    const qtyLabel = formatStockQuantityLabel(finalKg, finalGrams, item.unit);
 
     return {
       rawTranscript: raw,
       action: 'ADD_STOCK',
-      targetProduce: matched.item.nameEn,
-      matchedStockId: matched.item.id,
-      matchedItemNameEn: matched.item.nameEn,
-      matchedItemUnit: matched.item.unit,
-      deltaKg: kg,
-      deltaGrams: grams,
+      targetProduce: item.nameEn,
+      matchedStockId: item.id,
+      matchedItemNameEn: item.nameEn,
+      matchedItemUnit: item.unit,
+      deltaKg: parsedQty.kg,
+      deltaGrams: parsedQty.grams,
       isHighImpact: false,
-      userFeedbackHi: `${matched.item.nameEn} अब ${qtyLabel} हो गया है।`,
-      userFeedbackEn: `${matched.item.nameEn} stock is now ${qtyLabel}.`,
+      userFeedbackHi: `${item.nameEn} अब ${qtyLabel} हो गया है।`,
+      userFeedbackEn: `${item.nameEn} stock is now ${qtyLabel}.`,
+    };
+  }
+
+  // =====================================================================
+  // BRANCH B: ITEM IS NOT YET IN VENDOR'S SHOP (CATALOG OR CUSTOM ITEM)
+  // =====================================================================
+  const customProduceName = !matchedInCatalog && isAddIntent ? extractCustomProduceName(raw) : null;
+
+  if (matchedInCatalog || customProduceName) {
+    const resolvedNameEn = matchedInCatalog ? matchedInCatalog.nameEn : customProduceName!;
+    const resolvedNameHi = matchedInCatalog ? matchedInCatalog.nameHi : customProduceName!;
+    const resolvedCategory: CatalogCategory = matchedInCatalog ? matchedInCatalog.category : 'Vegetables';
+    const baseUnit = matchedInCatalog ? matchedInCatalog.defaultUnit : '1 kg';
+
+    // Cannot deduct or mark out-of-stock an item that doesn't exist in the shop yet
+    if (isOutOfStockIntent || isSubtractIntent) {
+      return {
+        rawTranscript: raw,
+        action: 'ITEM_NOT_IN_STOCK',
+        targetProduce: resolvedNameEn,
+        deltaKg: 0,
+        deltaGrams: 0,
+        isHighImpact: false,
+        userFeedbackHi: `${resolvedNameHi} (${resolvedNameEn}) अभी आपकी दुकान में नहीं है। जोड़ने के लिए बोलें: "10 किलो ${resolvedNameHi} ऐड करो"।`,
+        userFeedbackEn: `${resolvedNameEn} is not in your shop yet. Say "Add 10 kg ${resolvedNameEn}" to add it first.`,
+      };
+    }
+
+    // Create new item flow (handles "20 kilo Aalu add kar do", "20 kilo aalu 30 rupaye add kar do",
+    // "tamatar ka rate 40", "10 kilo singhada add karo", etc.)
+    const parsedQty = parseColloquialQuantity(t, baseUnit);
+    const resolvedUnit = parsedQty.spokenUnitHint && !matchedInCatalog ? parsedQty.spokenUnitHint : baseUnit;
+    const stockKg = parsedQty.hasExplicitQuantity ? parsedQty.kg : isUnitBasedItem(resolvedUnit) ? 10 : 10;
+    const stockGrams = parsedQty.hasExplicitQuantity ? parsedQty.grams : 0;
+    const qtyLabel = formatStockQuantityLabel(stockKg, stockGrams, resolvedUnit);
+
+    return {
+      rawTranscript: raw,
+      action: 'CREATE_NEW_ITEM',
+      targetProduce: resolvedNameEn,
+      deltaKg: stockKg,
+      deltaGrams: stockGrams,
+      newPriceRupees: extractedPrice ?? undefined,
+      newItemDraft: {
+        nameEn: resolvedNameEn,
+        nameHi: resolvedNameHi,
+        category: resolvedCategory,
+        unit: resolvedUnit,
+        suggestedPriceRupees: matchedInCatalog?.defaultPriceRupees ?? 30,
+        photoUrl: matchedInCatalog?.photoUrl,
+        stockKg,
+        stockGrams,
+        isCustomName: !matchedInCatalog,
+      },
+      isHighImpact: false,
+      userFeedbackHi: extractedPrice
+        ? `${resolvedNameHi} (${qtyLabel}, ₹${extractedPrice}/${resolvedUnit}) दुकान में जोड़ने के लिए तैयार है।`
+        : `${resolvedNameHi} अभी आपकी दुकान में नहीं है। ${qtyLabel} जोड़ने के लिए नीचे रेट चुनें।`,
+      userFeedbackEn: extractedPrice
+        ? `Ready to add ${resolvedNameEn} (${qtyLabel} at ₹${extractedPrice}/${resolvedUnit}).`
+        : `${resolvedNameEn} is not in your shop yet. Pick a price below to add ${qtyLabel}.`,
     };
   }
 
@@ -783,7 +1147,7 @@ export function parseVendorVoiceCommand(transcript: string): ParsedVendorCommand
     deltaKg: 0,
     deltaGrams: 0,
     isHighImpact: false,
-    userFeedbackHi: `आवाज समझ नहीं आई ("${raw}")। बोलें जैसे: "20 किलो आलू ऐड करो" या "दुकान बंद करो"।`,
+    userFeedbackHi: `आवाज़ समझ नहीं आई ("${raw}")। बोलें जैसे: "20 किलो आलू ऐड करो", "प्याज का रेट 40", या "दुकान बंद करो"।`,
     userFeedbackEn: `Command not recognized ("${raw}"). Try saying: "20 kilo aloo add karo", "pyaaz ka rate 40", or "dukan band karo".`,
   };
 }
