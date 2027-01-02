@@ -18,12 +18,14 @@ import { useVendorAuthStore } from '../../state/useVendorAuthStore';
 import { OtpInputBoxes } from './widgets/OtpInputBoxes';
 import { startGoogleSmsConsent, armGoogleSmsConsent } from '../../utils/GoogleSmsConsent';
 import { KeyboardAwareScrollView } from '../../components/KeyboardAwareScrollView';
+import { getVendorOtpCooldownRemaining, recordVendorOtpSent } from './VendorLoginScreen';
 
 export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ route, navigation }) => {
   const insets = useSafeAreaInsets();
   const phone = route.params?.phone || '';
+  const fullPhoneKey = phone.startsWith('+91') ? phone : `+91${phone}`;
   const [otp, setOtp] = useState('');
-  const [timer, setTimer] = useState(45);
+  const [timer, setTimer] = useState(() => getVendorOtpCooldownRemaining(fullPhoneKey) || 45);
   const [smsAttemptKey, setSmsAttemptKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -113,6 +115,7 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
       const fullPhone = phone.startsWith('+91') ? phone : `+91${phone}`;
       armGoogleSmsConsent();
       await dusmintApi.sendPhoneOtp(fullPhone);
+      recordVendorOtpSent(fullPhone);
       setTimer(45);
       setSmsAttemptKey((prev) => prev + 1);
       setResending(false);
@@ -189,8 +192,23 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
               </View>
             )}
 
+            {/* Submit Verification Button */}
+            <TouchableOpacity
+              style={[styles.verifyButton, otp.length < 6 && styles.verifyButtonDisabled]}
+              activeOpacity={0.85}
+              disabled={loading || otp.length < 6}
+              onPress={() => handleVerify()}
+            >
+              {loading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.verifyButtonText}>Continue</Text>
+              )}
+            </TouchableOpacity>
+
             {/* Resend Timer & Button */}
             <View style={styles.resendRow}>
+              <Text style={styles.resendQuestion}>Didn't get the code?</Text>
               {timer > 0 ? (
                 <Text style={styles.resendTimerText}>
                   Resend code in <Text style={styles.timerBold}>{formattedTimer}</Text>
@@ -202,25 +220,11 @@ export const VendorOtpScreen: React.FC<{ route: any; navigation: any }> = ({ rou
                   disabled={resending}
                 >
                   <Text style={styles.resendActionText}>
-                    {resending ? 'Sending...' : 'Resend Code'}
+                    {resending ? 'Sending...' : 'Resend OTP'}
                   </Text>
                 </TouchableOpacity>
               )}
             </View>
-
-            {/* Submit Verification Button */}
-            <TouchableOpacity
-              style={[styles.verifyButton, otp.length < 6 && styles.verifyButtonDisabled]}
-              activeOpacity={0.85}
-              disabled={loading || otp.length < 6}
-              onPress={() => handleVerify()}
-            >
-              {loading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.verifyButtonText}>CONTINUE</Text>
-              )}
-            </TouchableOpacity>
         </KeyboardAwareScrollView>
       </TouchableWithoutFeedback>
     </SafeAreaView>
@@ -301,37 +305,44 @@ const styles = StyleSheet.create({
   },
   resendRow: {
     alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 24,
+    marginTop: 18,
+    marginBottom: 8,
+  },
+  resendQuestion: {
+    fontSize: 12,
+    color: '#64748B',
+    fontFamily: 'PlusJakartaSans-Regular',
+    marginBottom: 4,
   },
   resendTimerText: {
-    fontSize: 14,
-    color: '#334155',
-    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 13,
+    color: '#64748B',
+    fontFamily: 'PlusJakartaSans-Regular',
   },
   timerBold: {
-    fontFamily: 'PlusJakartaSans-Medium',
+    fontFamily: 'PlusJakartaSans-Bold',
     color: '#0F172A',
   },
   resendActionText: {
-    fontSize: 15,
-    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 14,
+    fontFamily: 'PlusJakartaSans-Bold',
     color: '#047A36',
   },
   verifyButton: {
-    height: 54,
+    height: 56,
     borderRadius: 16,
     backgroundColor: '#047A36',
     justifyContent: 'center',
     alignItems: 'center',
+    marginTop: 12,
   },
   verifyButtonDisabled: {
     backgroundColor: 'rgba(4, 122, 54, 0.4)',
   },
   verifyButtonText: {
     color: '#FFFFFF',
-    fontSize: 16.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    letterSpacing: 0.5,
+    fontSize: 16,
+    fontFamily: 'PlusJakartaSans-Bold',
+    letterSpacing: 0.4,
   },
 });

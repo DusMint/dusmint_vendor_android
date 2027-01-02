@@ -24,6 +24,18 @@ import { dusmintApi } from '../../api-client/client';
 import { armGoogleSmsConsent } from '../../utils/GoogleSmsConsent';
 import { IndiaFlag } from './widgets/IndiaFlag';
 
+const VENDOR_OTP_COOLDOWN_MS = 45_000;
+const vendorOtpCooldownByPhone = new Map<string, number>();
+
+export const getVendorOtpCooldownRemaining = (fullPhone: string): number => {
+  const expiresAt = vendorOtpCooldownByPhone.get(fullPhone) ?? 0;
+  return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+};
+
+export const recordVendorOtpSent = (fullPhone: string): void => {
+  vendorOtpCooldownByPhone.set(fullPhone, Date.now() + VENDOR_OTP_COOLDOWN_MS);
+};
+
 export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -100,15 +112,26 @@ export const VendorLoginScreen: React.FC<{ navigation: any }> = ({ navigation })
   const submitPhone = async (phoneDigits: string) => {
     if (phoneDigits.length < 10 || loading) return;
 
+    const formattedPhone = `+91${phoneDigits}`;
+
+    // Prevent back-and-continue SMS spam: if this number already has an active 45s cooldown,
+    // navigate straight back to the OTP screen with the remaining countdown.
+    if (getVendorOtpCooldownRemaining(formattedPhone) > 0) {
+      Keyboard.dismiss();
+      setError('');
+      navigation.navigate('VendorOtp', { phone: formattedPhone });
+      return;
+    }
+
     Keyboard.dismiss();
     setError('');
     setLoading(true);
 
-    const formattedPhone = `+91${phoneDigits}`;
     armGoogleSmsConsent();
 
     try {
       await dusmintApi.sendPhoneOtp(formattedPhone);
+      recordVendorOtpSent(formattedPhone);
       setLoading(false);
       navigation.navigate('VendorOtp', { phone: formattedPhone });
     } catch (err: any) {
