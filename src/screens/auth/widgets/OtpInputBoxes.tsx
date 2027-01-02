@@ -177,6 +177,9 @@ const styles = StyleSheet.create({
   },
   digitText: {
     fontSize: 22,
+    lineHeight: 26,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#0F172A',
     textAlign: 'center',

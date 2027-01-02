@@ -299,6 +299,9 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 12,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#EF4444',
     flex: 1,
@@ -342,6 +345,9 @@ const styles = StyleSheet.create({
   verifyButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Bold',
     letterSpacing: 0.4,
   },

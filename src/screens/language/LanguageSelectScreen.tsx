@@ -278,10 +278,10 @@ const styles = StyleSheet.create({
   },
   langCard: {
     width: '48%',
-    height: 82,
+    minHeight: 82,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 10,
     borderRadius: 18,
     borderWidth: 2,
@@ -298,9 +298,12 @@ const styles = StyleSheet.create({
   },
   langName: {
     fontSize: 16,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#334155',
-    marginBottom: 2,
+    marginBottom: 3,
   },
   langNameSelected: {
     color: '#047A36',
@@ -308,6 +311,9 @@ const styles = StyleSheet.create({
   },
   langLocalName: {
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#94A3B8',
   },
@@ -338,6 +344,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 16.5,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     letterSpacing: 1,
   },
 });

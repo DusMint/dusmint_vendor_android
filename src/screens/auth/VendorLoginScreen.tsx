@@ -431,10 +431,12 @@ const styles = StyleSheet.create({
   },
   countryCode: {
     fontSize: 16,
+    lineHeight: 20,
     fontFamily: 'PlusJakartaSans-Bold',
     color: '#10302B',
     marginLeft: 8,
     includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   verticalDivider: {
     width: 1,
@@ -479,8 +481,11 @@ const styles = StyleSheet.create({
   continueBtnText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
+    lineHeight: 20,
+    fontFamily: 'PlusJakartaSans-Bold',
     letterSpacing: 0.4,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   termsNote: {
     fontSize: 11,
@@ -552,6 +557,9 @@ const styles = StyleSheet.create({
   blockedBtnText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 15,
+    lineHeight: 19,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
 });
