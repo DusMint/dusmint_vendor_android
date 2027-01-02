@@ -254,6 +254,9 @@ const styles = StyleSheet.create({
   updateButtonText: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 13.5,
+    lineHeight: 17,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     letterSpacing: 0.8,
     color: '#FFFFFF',
   },

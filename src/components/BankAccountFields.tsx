@@ -424,6 +424,9 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#B91C1C',
   },
   verifyBtn: {
@@ -441,6 +444,9 @@ const styles = StyleSheet.create({
   verifyBtnText: {
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 14,
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
   verifiedCard: {
@@ -465,6 +471,9 @@ const styles = StyleSheet.create({
   verifiedPillText: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 11,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#047A36',
     letterSpacing: 0.4,
   },

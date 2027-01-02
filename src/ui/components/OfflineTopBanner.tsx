@@ -155,19 +155,27 @@ const styles = StyleSheet.create({
   bannerText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 13,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
   retryPill: {
     backgroundColor: 'rgba(255, 255, 255, 0.22)',
     paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 12,
     minWidth: 56,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   retryText: {
     fontFamily: 'PlusJakartaSans-Medium',
     fontSize: 12,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     color: '#FFFFFF',
   },
 });

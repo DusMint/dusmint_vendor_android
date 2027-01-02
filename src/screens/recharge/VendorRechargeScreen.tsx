@@ -1106,7 +1106,7 @@ export const VendorRechargeScreen: React.FC<{ navigation: any; route?: any }> = 
                     >
                       {isBestValue && (
                         <View style={styles.bestValueFloatingTag}>
-                          <Text style={styles.bestValueFloatingText}>BEST VALUE</Text>
+                          <Text style={styles.bestValueFloatingText}>{"BEST\u00A0VALUE"}</Text>
                         </View>
                       )}
 
@@ -1739,7 +1739,7 @@ const styles = StyleSheet.create({
     right: 12,
     backgroundColor: '#047A36',
     paddingHorizontal: 8,
-    height: 20,
+    paddingVertical: 4,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1747,7 +1747,7 @@ const styles = StyleSheet.create({
   bestValueFloatingText: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontSize: 9,
-    lineHeight: 11,
+    lineHeight: 12,
     letterSpacing: 0.4,
     color: '#FFFFFF',
     includeFontPadding: false,

@@ -74,16 +74,21 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: BorderRadius.pill,
     alignSelf: 'flex-start',
+    flexShrink: 0,
   },
   iconStyle: {
     marginRight: 4,
   },
   text: {
     fontSize: 11,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: Typography.fontFamily.heading,
   },
 });

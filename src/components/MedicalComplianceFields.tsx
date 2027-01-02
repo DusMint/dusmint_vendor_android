@@ -255,6 +255,9 @@ const styles = StyleSheet.create({
   uploadPrimaryText: {
     color: '#FFFFFF',
     fontSize: 13.5,
+    lineHeight: 17,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
   },
   uploadSecondaryBtn: {
@@ -272,6 +275,9 @@ const styles = StyleSheet.create({
   uploadSecondaryText: {
     color: '#0F172A',
     fontSize: 13.5,
+    lineHeight: 17,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
   },
   photoPreviewBox: {
@@ -293,14 +299,19 @@ const styles = StyleSheet.create({
   actionPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
     backgroundColor: '#F0FDFA',
+    flexShrink: 0,
   },
   actionPillText: {
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#0F766E',
   },
@@ -309,6 +320,9 @@ const styles = StyleSheet.create({
   },
   removePillText: {
     fontSize: 12.5,
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#DC2626',
   },

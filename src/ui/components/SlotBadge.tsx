@@ -99,10 +99,16 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: Typography.fontSize.xs,
+    lineHeight: 15,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: Typography.fontFamily.heading,
   },
   time: {
     fontSize: 11,
+    lineHeight: 14,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     fontFamily: Typography.fontFamily.body,
     marginTop: 1,
   },

@@ -93,5 +93,7 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: 'PlusJakartaSans-Medium',
     textAlign: 'center',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
 });
